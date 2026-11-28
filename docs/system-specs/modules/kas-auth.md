@@ -31,9 +31,25 @@
 > prefers an environment key over the callback (`KasHarness.apply_spawn_env`,
 > `cli_owned_auth`). On the relay route kiro-cli remains the ACP service either way.
 > On the bundle route (`agent.kas_bundle`, [acp-client.md](acp-client.md) § KAS bundle
-> route) Crew spawns its own installed engine and is the auth owner unconditionally:
-> the callback always reaches Crew, and there is no `--auth-method cli` to fall back
-> to.
+> route) Crew spawns its own installed engine and is the auth owner: the callback
+> reaches Crew, and there is no `--auth-method cli` to fall back to. The one
+> exception is the operator's opt-in `agent.kas_api_key_sign_in` (default off,
+> `restart=True`): when it is on, KAS machine mode is off (`agent.kas_auth` `machine`
+> under the `crew_client` preview wins: the engine reads its token file and the key
+> is stripped), the vault holds no identity and `KIRO_API_KEY` is
+> set in the gateway's environment or the data home's `.env`
+> (`auth.bridge.api_key_sign_in_applies`), the bundle plan carries `host_auth=False`.
+> The launch then hands the engine the key exactly as it hands a cli-owned relay,
+> the engine signs in with it itself (it prefers an environment key over the
+> callback), Crew answers no credential callback for that process, and the
+> identity sweep counts the key (`receives_kiro_cli_api_key`), so a key change or a
+> later Kiro sign-in retires the process. A stored sign-in still wins, even an
+> expired one, and with the setting off an ambient key keeps being stripped. `kirocrew doctor` names the key as
+> the auth owner then, and the turn-starting readiness gate
+> (`kiro_readiness.kas_crew_signin_ready`) accepts it, from the setting for a cold
+> start and from that process's own launch for a live session the turn keeps; `kirocrew kas whoami`, the
+> dashboard's sign-in card, model picker and usage still report no sign-in. The agent's own commands can read the key on that route,
+> as on the kiro backend.
 >
 > **Choosing KAS means Kiro Crew's own sign-in** (decision
 > [2026-10-30](../../decisions/2026-10-30-choosing-kas-runs-kiro-crews-own-engine-when-kiro-cli-cannot.md)).
@@ -642,7 +658,7 @@ nothing to act on there. The verbs deliberately speak kiro-cli's vocabulary:
 | Verb | Does | Output / exit |
 |---|---|---|
 | `kas login [--provider builder_id\|idc\|google\|github] [--start-url] [--region]` | device-code sign-in (the one transport that needs no callback to reach the host), polls until approved, saves to the vault | prints `Open <verification URL>` and `code: XXXX-XXXX`, then once stored `Signed in to Kiro Crew with <method>.`, the method in plain words (`AWS Builder ID`, `IAM Identity Center (<start URL>)`, `Google`, `GitHub`; a provider class with no name there is printed as is), and exits 0; on a vault that already holds a usable identity prints `already signed in` and exits 0 (switching is `logout` then `login`). `--start-url` is only consumed by `idc` and `--region` only by the AWS providers (`builder_id`, `idc`); passed beside a provider that would ignore it, each is reported ignored on stderr and the sign-in proceeds with the chosen provider, rather than silently dropping the flag |
-| `kas whoami [--format json]` | who the vault is signed in as: `KasToken.is_usable` (the predicate the spawn reads) AND no refresh-rejected marker on the slot, so a sign-in doctor and the card call "expired -- sign in again" reads as signed out here too and `kas login` replaces it | exit 0 + the `kiro-cli whoami --format json` document (`auth/whoami.whoami_document`: `accountType`, and `startUrl` when recorded -- nothing else, never a token or e-mail); exit 1 when signed out |
+| `kas whoami [--format json]` | who the vault is signed in as: `KasToken.is_usable` (the predicate the spawn reads) AND no refresh-rejected marker on the slot, so a sign-in doctor and the card call "expired -- sign in again" reads as signed out here too and `kas login` replaces it | exit 0 + text `Signed in to Kiro Crew: <accountType> (...)`, `  start URL: <url>` when recorded, `  profile:   <ARN>` when the vault holds a profile ARN (a Builder ID sign-in stores none); `--format json` prints the `kiro-cli whoami --format json` keys (`auth/whoami.whoami_document`: `accountType`, and `startUrl` when recorded -- no profile key, never a token or e-mail); exit 1 when signed out |
 | `kas logout` | removes every stored identity (`KasLoginService.logout`) and bumps the store's **sign-out generation** (below) | a running gateway retires its agent processes on the next turn: the vault is in its identity fingerprint and the pre-turn identity-change check runs the same sweep the dashboard's sign-out runs; a dashboard login pending at that moment is refused when its code is approved |
 | `kas route` | which program owns the Kiro sign-in on this host | `kas-bundle` when `agent.acp_backend == "kas"` AND Crew owns the credential: the vault holds an identity (every KAS spawn then draws on it, so a sign-in never flips the answer back to kiro-cli), or the bundle route (`agent.kas_bundle` on, or chosen automatically because kiro-cli's relay cannot run here, `acp/kas_route.py`); `kiro-cli` otherwise; a config that cannot be read -- a load that raised, OR one the loader returned as defaults with `_base_unreadable` / `_overlay_unreadable` set (`auth/whoami.load_sign_in_owner_config`) -- is a plain-language error naming the path and the fault, exit 1: the owner is then UNKNOWN, never kiro-cli, so a remote script neither runs a kiro-cli branch on a bundle-route box nor signs the wrong store out. The predicate itself is `auth/whoami.agent_owns_sign_in(agent)`, the one in-process spelling |
 
@@ -1073,8 +1089,9 @@ engine instead ([aws-control.md](aws-control.md)).
   too, because the dashboard stores both in one cache entry). The gateway decides it
   (`dashboard/handlers/kas_bundle._chat_needs_sign_in`): true only for the owner,
   with KAS as `agent.acp_backend`, when `acp/kas_route.bundle_route_lacks_sign_in`
-  finds the next spawn on the bundle route and no usable Crew sign-in; false when
-  any of that cannot be worked out. A relay that kiro-cli's own login starts never
+  finds the next spawn on the bundle route and no usable Crew sign-in, never in KAS
+  machine mode, whose engine reads the host's token file; false when any of that
+  cannot be worked out. A relay that kiro-cli's own login starts never
   gets the prompt. It leaves as soon as the shared status reads authenticated.
 - **First run offers the full-screen sign-in, with a Skip.** On a page load whose
   first resolved `GET /api/kiro-prerequisite` (one the LTS paths do not answer with

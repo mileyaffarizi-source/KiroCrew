@@ -4,8 +4,8 @@
   "repository": "mileyaffarizi-source/KiroCrew",
   "baseline": {
     "branch": "main",
-    "commit": "980f8df7b8baa33a37ae17f032c0a485f8faaecb",
-    "audited_at": "2026-11-28"
+    "commit": "103b5c39d190b7cd122904ca3920d0a33faa9182",
+    "audited_at": "2026-11-29"
   },
   "tracking": {
     "github_issues_enabled": false,
@@ -234,7 +234,65 @@
       ],
       "blocking_note": "Do not make capability claims from documentation alone; mark unmeasured when not exercised.",
       "progress_note": "Fork-safe CI and automation audit merged in PR #11."
+    },
+    {
+      "id": "UWS-06",
+      "agent_slot": "upstream-reconciliation",
+      "title": "Incremental, ancestry-preserving upstream reconciliation",
+      "priority": "P0",
+      "status": "in_progress",
+      "suggested_branch": "sync/upstream-2026-11-29",
+      "depends_on": [
+        "UWS-01",
+        "UWS-02",
+        "UWS-05"
+      ],
+      "owned_paths": [
+        "docs/ci/FORK_WORKFLOW_AUDIT.md",
+        "tasks.json",
+        ".github/workflows/docker-smoke.yml"
+      ],
+      "excluded_paths": [
+        "main",
+        "security review workflow limits",
+        "privileged AI reviewer workflows",
+        "release publishing workflows",
+        "arbitrary source/test rewrites outside an upstream tranche"
+      ],
+      "deliverables": [
+        "latest upstream main snapshot identified and represented by a two-parent integration commit",
+        "MoonWitness-owned architecture, brand, runtime setup and first-run overlays preserved",
+        "fork Docker smoke jobs use an available GitHub-hosted runner without weakening privileged review isolation",
+        "measured 16-tranche upstream plan below the 1 MB Security Scope Review limit",
+        "sequential merge protocol retaining the upstream commit ancestry"
+      ],
+      "acceptance": [
+        "Stage 1 PR #18 has successful current-head CI/security gates and independent human review before merge",
+        "each upstream tranche is a two-parent merge commit with current fork main as first parent and its upstream checkpoint as second parent",
+        "each generated PR diff is measured below 1000000 bytes before review and remains fail-closed",
+        "MoonWitness runtime/data-home/product overlays survive each tranche without duplicate changes",
+        "each tranche's required tests, security scope review, denial differential and build checks pass before merge",
+        "final main contains upstream endpoint 58f6cfba34a0f3c6b63954200af1021abde9100c"
+      ],
+      "validation": [
+        "GitHub Compare API patch-size measurement for every tranche",
+        "Security Scope Review on each tranche PR",
+        "Fast Gate, CI, Build, Denial Differential and Docker Smoke Test",
+        "upstream ancestry and fork overlay tree verification after every merge",
+        "independent human review for security-sensitive changes"
+      ],
+      "blocking_note": "Do not bypass the 1 MB security-scope ceiling. Current Stage 1 PR #18 is blocked by missing AWS Bedrock OIDC role configuration, internal-content-scan role/bucket configuration, Dependency Graph being disabled, unavailable hardened private AI-review runners, and no independent review approval.",
+      "progress_note": "Latest upstream main 58f6cfba34a0f3c6b63954200af1021abde9100c is present in the Stage 2 integration reference. A 16-range sequential tranche plan has been measured at 224682–644012 patch-text bytes. The tranches themselves have not yet been created or merged; Stage 1 #18 is the prerequisite."
     }
   ],
-  "product_description": "MoonWitness Autonomous Agent Workspace — When The Moon Witness, We Share A Message"
+  "product_description": "MoonWitness Autonomous Agent Workspace — When The Moon Witness, We Share A Message",
+  "upstream_reconciliation": {
+    "repository": "kirodotdev/KiroCrew",
+    "common_base": "980f8df7b8baa33a37ae17f032c0a485f8faaecb",
+    "latest_upstream_main": "58f6cfba34a0f3c6b63954200af1021abde9100c",
+    "measured_commits": 279,
+    "planned_tranches": 16,
+    "security_scope_max_patch_bytes": 1000000,
+    "plan_document": "docs/ci/FORK_WORKFLOW_AUDIT.md"
+  }
 }

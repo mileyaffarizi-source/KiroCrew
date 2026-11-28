@@ -1471,7 +1471,7 @@ where the record is stored (`mcp_dropped_servers._shown_command`), because both
 `GET /api/mcp` and doctor output, which gets pasted into bug reports, show it as
 stored. It changes no precedence.
 
-The same record reaches the session and `kirocrew doctor`. An `AcpClient` session on the default agent or `kirocrew-worker` (which mirrors its `mcpServers`) reads it with its spec snapshot at spawn (`acp.mcp_prune.spec_dropped_servers`) and records each dropped server as failed on every attempt's MCP report, with a reason that names the command and the fix, exactly as the array prune records the servers it leaves out. A new chat session then shows one warn notice naming every server Crew left out (these, the array prune's, and pi's registration refusals), each with its own reason (`dashboard/chat_turn/mcp_session._notice_crew_left_out_mcp`), and doctor prints one `mcp servers` row per recorded drop and counts it as an issue. Shortcut: sessions on the shared `AcpRuntime` do not read the record yet, so kiro, KAS and codex chats (`ACP_BACKENDS_ACP_RUNTIME`), and a claude chat that shares the runtime, get no failed row and no notice; doctor still names the drop (#38439).
+The same record reaches the session and `kirocrew doctor`. A session on the default agent or `kirocrew-worker` (which mirrors its `mcpServers`) reads it with its spec snapshot (`acp.mcp_prune.spec_dropped_servers`) and records each dropped server as failed on its MCP report, with a reason that names the command and the fix, exactly as the array prune records the servers it leaves out. An `AcpClient` session reads it at spawn and records it on every attempt's report. A session on the shared `AcpRuntime` (kiro, KAS and codex chats, `ACP_BACKENDS_ACP_RUNTIME`, and a chat that shares the runtime) reads it in the off-loop hop that builds its array (`_pooled_session_servers_and_ref_spec`, or a mirrored host's `_mirrored_session_mcp`) and records it with the prune's servers when its report opens, on `session/new`, a late-adopted start and a resume alike. A new chat session then shows one warn notice naming every server Crew left out (these, the array prune's, and pi's registration refusals), each with its own reason (`dashboard/chat_turn/mcp_session._notice_crew_left_out_mcp`), and doctor prints one `mcp servers` row per recorded drop and counts it as an issue.
 
 No scope metadata is persisted. Apply does one-shot edits and forgets; state is
 re-read from disk on the next page load, so external edits (`kiro-cli mcp
@@ -1665,7 +1665,7 @@ prompt and never while a turn holds the lock, the marked client is replaced
 through the disposed-session path (`acp/relaunch_reload.py`): the old process is
 killed, the new one launches with a freshly written `--mcp-config`, and
 `session/load` of the same id brings the conversation back. Measured on Strands
-CLI 0.2.3: `test/fixtures/acp_frames/strands/mcp-relaunch-add-live.jsonl` (an
+CLI 0.6.0: `test/fixtures/acp_frames/strands/mcp-relaunch-add-live.jsonl` (an
 added server's tool offered and called, the earlier turns kept) and
 `mcp-relaunch-remove-live.jsonl` (a withdrawn server's tool no longer offered).
 The launch clears the mark right before it reads the spec, so a client still
@@ -2014,7 +2014,7 @@ keeps running while sharing is off, so a tab notices sharing turned on elsewhere
 **Share across chats** per server (and **Don't share**, which writes
 nothing), the same pinned write; there is no approve-all. The dialog carries no
 explainer of its own: what sharing risks is said once, in the confirm shown when
-sharing is turned on (`share_risk`), and the buttons are named by their result.
+sharing is turned on (`confirm_will_share`), and the buttons are named by their result.
 A block for a changed launch draws no "what changed" hint either, since its diff
 says it; a block refused for another reason (never approved here, not
 approvable) keeps that reason line, as the row's **Details** does.
@@ -2083,7 +2083,10 @@ daemon's environment from spawn (`daemon.launch.env_target_resolver`) and the
 overlays are written with it. The gateway keeps running. Chats attached to the old
 daemon get their in-flight routed calls failed with a retryable error after
 `DRAIN_SECS`. Stubs for retained targets reconnect (`stub.py`) unless they have
-requested resource subscriptions, which the new daemon cannot recover. Every
+requested resource subscriptions, which the new daemon cannot recover. A stub for
+a removed target reaches the new daemon, is told it has no target for the server,
+and fails its outstanding calls saying the server stopped being shared
+(`StubSession.target_withdrawn`), not that the gateway stopped responding. Every
 broker restart resets open chats through `reset_sessions`, including additions
 and approved launches; removing a served target also resets them. Busy chats
 reset when their turn ends (`defer_busy=True`, `keep_busy=True`), and the response
@@ -2223,9 +2226,13 @@ connection-private, mid-call respawn and prewarm -- through `_acquire_backend`:
   `Permit` covers the fork and the backend's first `initialize`: `ready` is sent
   to the stub before the handshake arrives (the stub forwards kiro-cli's first
   frame), so the spawn path never awaits it inline -- a detached watcher on
-  `_init_done_event`, bounded by `Backend.initialize_timeout_secs` (a
+  `_init_done_event`, bounded by the smaller of `Backend.initialize_timeout_secs` (a
   constructor field fed from `mcp_gateway.initialize_timeout_secs`, not a module
-  setter, and never below the 30 s cold-start floor), settles the permit `success` (ready), `failure` (handshake failed;
+  setter, and never below the 90 s cold-start floor) and
+  `admission.SPAWN_PERMIT_INIT_WINDOW_SECS` (30 s, so hung starts cannot hold the
+  gate for the whole deadline; when that window is shorter than the deadline it is
+  the whole hold, and a handshake still in flight at its end settles `neutral`
+  while the backend keeps its own deadline), settles the permit `success` (ready), `failure` (handshake failed;
   the permit is then held until the process is reaped) or `neutral` (no
   handshake ever arrived -- an unused prewarm or a client that never
   initialised is not congestion). The watcher also ends, `neutral`, the moment
@@ -2245,7 +2252,10 @@ connection-private, mid-call respawn and prewarm -- through `_acquire_backend`:
 - **`BackendPool.reserve_resident_slot`** moves the `max_backends` check in
   front of the fork: a slot is claimed (or `PoolAtCapacity` raised with nothing
   to reap) before `spawn_backend`, and `add` consumes it. Private backends take
-  none.
+  none. The cap the broker puts on the daemon's argv is
+  `admission.derive_resident_ceiling`: `max_backends`, raised to the number of
+  stubbed servers when that is higher, because every stubbed server needs one
+  pooled backend and the ones past the cap lost their tools in every chat.
 
 Acquisition order inside `_acquire_backend`'s spawn closure -- after the per-key
 `_spawn_locks` dedup and after `CircuitBreaker.allow`, so a permit is never held
@@ -2608,8 +2618,11 @@ in any state is a claim on the name, keeps refusing.
 A checkout whose `.kiro/agents/` is the folder the overlay was rewritten from is
 not a checkout for this rule. The home folder is exactly that when the user-level
 agents live in `~/.kiro/agents`, so a chat, cron run or sub-agent working in `~`
-finds the user-level spec itself there. `session_servers._is_overlay_source`
-compares the two folders by file identity (`config.paths.spec_dir_for`), and such a
+finds the user-level spec itself there. `agent._project_shadow_of` already answers
+"no shadow" for the installed agents directory (`agent.is_installed_agents_dir`),
+and `session_servers._is_overlay_source` compares the folder with the one the
+overlay was rewritten from by file identity (`config.paths.spec_dir_for`), which
+covers an overlay whose source is not the installed directory; either way such a
 spec is not a shadow: the overlay stays in effect and every shared server stays
 brokered. Counted as a shadow, it would run those servers raw inside the session;
 on the Claude Code backend that is inside the chat's sandbox, where a stdio server
@@ -3511,13 +3524,18 @@ session, the same `_shared._blocks_reads_session` test the recall route
 refuses on): then history is never read, `recent_changes`
 is `[]` and `recent_changes_withheld: "memory_reads_disabled"` says why, while the
 findings and settings, which are not memory, are still answered; output is capped at 48,000 characters. Its `findings` come
-from `diagnose_probes.run_probes(app, topic)`: twelve symptom probes run on a
+from `diagnose_probes.run_probes(app, topic)`: thirteen symptom probes run on a
 bounded worker pool (4 s each, 8 s in all; a probe that raises or overruns
 reports `unknown`), each strictly read-only -- no `_doctor_*` call, no repair
 path, `memory.db` opened `mode=ro` while its `-wal` exists (so committed but
 uncheckpointed rows count) and `mode=ro&immutable=1` otherwise, the crew log through
 `crew_log.read` -- with strings redacted and lists capped, and never a secret
-value, token or whole MCP spec. The read-only `kirocrew-crew-log` server stays an
+value, token or whole MCP spec. The `config_unreadable` probe names each config
+file the load skipped because it could not be opened, decoded as UTF-8 or parsed as
+one JSON object, with a fix step for each cause (`cfg._base_unreadable`,
+`cfg._overlay_unreadable`, this load's own flags: the file markers in
+`degraded_sections` last the process past a repair), since that load does not
+raise and every other probe then answers without that file's settings. The read-only `kirocrew-crew-log` server stays an
 opt-in set no template mounts by default; an agent granted it in its own spec reads
 under the routes' own scope. The owner's browser renders it, re-reads a stale one through `POST /api/cards/{id}/preview` (a new `revision`), and applies it
 by sending each plan step to the real route with `X-Card-Id`/`X-Card-Revision`/
@@ -3634,7 +3652,10 @@ loop when the slot was popped) or a persisted `closed` flag read off-loop throug
 reopen, an unreadable metadata record -- reads OPEN and keeps its proposal; there
 is no fallback to `get_slot` or `slot_exists`, whose absence a restore-window read
 would misread as closure. Cards reach owners as `card_update` frames, and their outcomes reach the
-proposing slot's next turn as a `[CHANGE CARD RESULTS]` block. Each card (and each
+proposing slot's next turn as a `[CHANGE CARD RESULTS]` block; a turn that starts
+while one of the slot's cards is still open gets that block with a line telling it to
+read `get_change_status` before it states the card's status or its model, since a
+press during the turn reaches neither. Each card (and each
 `guide_start` offer) is also a `card` row of the proposing slot's transcript, at the
 point it was proposed, patched in place as its status moves, with matching
 `card/*` / `guide/*` entries in that session's crew log; the row is display-only and
@@ -6381,7 +6402,12 @@ a respawn and an evicted binding all share, and in each of those the tree answer
 would hand a subagent its parent's session. What repairs a deferred identity is
 the owning session's own claim — pushed before `session/new` where the owner is
 known, at `rekey()` on a pooled claim, and after `new_conversation` re-launches a
-worker's stubs.
+worker's stubs. Before `session/new` means the shared runtime
+(`runtime_session_setup._own_stub_session`) and a pi session
+(`client_mcp_array._republish_pi_mcp_handoff`), whose harness starts the stubs and
+lists their tools while it serves that request; both publish the token's signed
+mapping first, or the pooled backend's policy read is refused as unattested and the
+listing goes out unfiltered.
 
 **And re-pushed at the start of every turn**, which is what re-binds a token whose
 daemon restarted under it and bounds that outage to the turn it happened in. Two

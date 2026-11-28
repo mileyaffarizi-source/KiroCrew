@@ -324,6 +324,18 @@ always returns false, and the channel-join allowlist prompt is a no-op. A
 > Either way, run `kirocrew token` and open the fresh link to re-authenticate
 > under the new owner.
 
+### Opening a Thread Without an Answer
+
+End a top-level message with the thread icon (`:thread:`, 🧵) and Kiro Crew leaves it
+alone: no reply, no reaction. Use it to name a topic, then write the real request as a
+reply in that thread, or start a Bot there with `!bot <name>` or a Conductor with
+`!conductor`. The first reply starts the conversation, and the agent sees the opener as
+the thread's first message. In a channel that needs a mention, mention the bot in the
+opener; the replies in its thread then need none.
+
+A `!` command still runs when it ends with the icon. A file attached to the opener is
+not read, so attach it to a reply.
+
 ### Reaction Emojis
 
 Kiro Crew shows that it picked up your message without a trail of reactions:
@@ -720,9 +732,12 @@ quiet.
 
 ### `sessions` Command
 
-Type `sessions` in any Slack DM to list recent sessions. Each entry shows a
+Type `sessions` in a DM with the bot to list recent sessions. Each entry shows a
 status dot, the session title, the agent name, a bulleted preview of recent
-messages, and a **Resume** button. The same content backs the
+messages, and a **Resume** button. Anywhere else (a channel, a thread in one, a
+group DM) the bot answers "Type `sessions` in a DM with me." and posts no list:
+the previews quote your other chats, and everyone there could read them. The
+same content backs the
 `/<command> sessions` slash command and the App Home tab. The keyword also
 works in a DM linked to a dashboard session: it falls through link routing
 (after the unauthorized-user deny), so the picker renders instead of the
@@ -788,7 +803,7 @@ to use instead.
 
 ### Keyword Commands
 
-Available in DMs or @mentions.
+Available in DMs or @mentions, except `sessions`, which lists only in a DM.
 
 | Command | Purpose |
 |---------|---------|
@@ -800,8 +815,8 @@ Available in DMs or @mentions.
 | `cron remove <id>` | Remove a cron job |
 | `cron remove all` | Remove every cron job |
 | `cron pause <id>` / `cron resume <id>` | Pause or resume a cron job |
-| `run <spec-path>` | Start the task runner on a spec file |
-| `sessions` | List recent sessions with resume buttons |
+| `task run <spec-path>` | Start the task runner on a spec file |
+| `sessions` | List recent sessions with resume buttons, in a DM with the bot only |
 
 ---
 

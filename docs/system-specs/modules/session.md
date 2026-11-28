@@ -181,11 +181,15 @@ builds as local time. With no on-screen record (after a restart) only the
 durable times count. The frame a socket sends on connect carries `announce:
 true`; an announce for a thread with no on-screen record marks it seen now and
 never qualifies, so the reconnect wave after a restart cannot fire a burst. A
-return qualifies after at least 30 minutes away; a thread with no time at all
-never does. Null frames, socket cleanup and elapsed time alone never start
-work. The open-task check reads the small session and work ledgers before the
-history, and a too-recent result is cached in memory until it can expire, so
-repeated focus frames stay cheap. A return while the thread runs a turn
+return qualifies after at least `dashboard.warm_task_brief_away_minutes` away
+(default 30, bounds 30-1440; the floor is the RFC's accepted 30-minute
+minimum), read on each return from the live config watcher's in-memory
+snapshot (no snapshot reads as 30), so a change applies from the next return;
+a thread with no time at all never does. Null frames, socket cleanup and
+elapsed time alone never start work. The open-task check reads the small
+session and work ledgers before the history, and a too-recent result's away
+anchor is cached in memory, compared against the away time in force on each
+frame, so repeated focus frames stay cheap. A return while the thread runs a turn
 waits for the turn to end, up to 30 minutes, while the owner keeps the thread
 on screen. Each skip logs one debug line with the thread key and a fixed reason.
 `dashboard.warm_task_brief` (default on) turns the brief off: off, a return that
@@ -3130,7 +3134,7 @@ idle sweep expires it. `test_sandbox_tier_recycle.py` pins each case.
 
 ## Stop Orchestration
 
-`stop_turn()` is the shared orchestration layer for every stop surface (dashboard Stop button, Slack `/kirocrew stop`, transport stop verbs). Sequence:
+`stop_turn()` is the shared orchestration layer for every stop surface (dashboard Stop button, Slack `!stop`, transport stop verbs). Sequence:
 
 0. Decline a cooperative stop while the session's own automatic `/compact` turn
    holds it (`key in _compacting`, `force=False`): return `"compacting"` before
@@ -4384,7 +4388,7 @@ attempts logs a single grep-able WARNING before migrating to Phase 2.
 
 ### Lost backend session ("Session not found")
 
-A live backend can answer every prompt with `Session not found` for the backend session id a conversation is bound to. The process is up, so the dead-provider eviction never runs. A second answer takes the same road: a frame whose `data` names `errorKind: cloud_credential_error` (`_raise_acp_error` reads it structurally and tags the `AcpError` `credential_reload`) reports a process whose cached credentials cannot be re-loaded — every retry on that same process draws the failure again, while a chat started fresh in the same window works, so the remedy is a fresh process, not a retry. `llm_helpers.acp_error_is_session_not_found` names both answers, scoped to `AcpError`.
+A live backend can answer every prompt with `Session not found` for the backend session id a conversation is bound to. Newer claude-agent-acp releases (verified on 0.107.0) send the ACP SDK's structured form instead, `code -32002` `Resource not found` with `data.sessionId`, which `_raise_acp_error` and the dedicated client's request path tag `session_unknown` from the frame, not the prose. The process is up, so the dead-provider eviction never runs. A second answer takes the same road: a frame whose `data` names `errorKind: cloud_credential_error` (`_raise_acp_error` reads it structurally and tags the `AcpError` `credential_reload`) reports a process whose cached credentials cannot be re-loaded — every retry on that same process draws the failure again, while a chat started fresh in the same window works, so the remedy is a fresh process, not a retry. `llm_helpers.acp_error_is_session_not_found` names both answers, scoped to `AcpError`.
 
 The remedy is the same on every surface: `SessionManager.reset(key)` drops the live binding and keeps the session-map entry, so the next claim spawns a fresh runtime that `session/load`s the SAME id; Load Recovery above falls back to a new session plus history replay only when that load fails. The turn is re-run once. A second loss ends on a clear error. Both answers above ride this one path under the same budget: one reload per turn, and the tool-activity invariant below applies to a credential-stale process exactly as it does to a dropped session.
 
@@ -5632,7 +5636,16 @@ only when a `mirror` `ChannelLink` exists on the dashboard-side key:
   "Resume or unlink X." as its `title`; for the live chip the `Pause replies to
   X` and `Unlink from X` rows, with "Pause or unlink X." as its `title`; no
   other channel's rows and no offers (a chip that reads "Driven from Discord DM"
-  must not open a menu offering Slack or Telegram). The paused chip is the one
+  must not open a menu offering Slack or Telegram). The whole-session menu also ends
+  with an **"Add your Discord user ID"** row when Discord's targets are threads
+  alone (no Discord `user:` target): Discord ignores every message until it has
+  an allowed user ID and lists a DM only for one. Its sub-line reads **"Until
+  then, messages you send in Discord, in DMs or threads, are ignored."**, and
+  it opens Settings → Messaging Channels → Discord with the allowed user IDs
+  field highlighted, through the page's leave guard, whatever the session is
+  bound to. It is read off the same `channel-targets` list, which gains no
+  placeholder because that list also decides who the channel's owner is
+  (`sole_direct_target`). The paused chip is the one
   that invites repair — a chip that
   names a problem and answers a click with nothing is a dead click at the moment
   of need; a hover-only hint did not cure that (delayed, absent on touch,

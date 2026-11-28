@@ -583,6 +583,10 @@ async def _run_task(args: argparse.Namespace) -> None:
         elif result.status == "cancelled":
             print("\n⚠️  Task cancelled")
             sys.exit(1)
+        elif result.status == "paused":
+            # A step ended by asking the user to choose; nothing here can answer it.
+            print(f"\n⏸️  Task paused ({label}): {live_error(result)}", file=sys.stderr)
+            sys.exit(1)
     finally:
         await sessions.close_all()
 
@@ -963,6 +967,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
     from kiro_crew.cli_server_stop import (  # noqa: F401
         _MAX_ECHOED_NAME_LEN,
         _SHUTDOWN_RESPONSE_MAX_BYTES,
+        _STOP_TREE_TIMEOUT_SECS,
         _SUPERVISOR_SEARCH_DEPTH,
         _config_dir_owner,
         _desktop_supervisor_pid,

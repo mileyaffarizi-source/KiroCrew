@@ -683,6 +683,8 @@ def _doctor(
         )
         if result.skipped:
             print(f"     skipped (not found): {', '.join(result.skipped)}")
+        if result.login_residuals:
+            print(f"  ⚠️  {diagnostics.diagnostics_login.residual_warning(result.login_residuals)}")
         issue_url = diagnostics.terminal_issue_url(result)
         if issue_url:
             print("\n  Open a GitHub issue (then drag the zip in):")
@@ -918,6 +920,7 @@ def _doctor(
     mcp._doctor_dropped_mcp_servers(issues)
     mcp._doctor_unresolved_mcp_refs()
     mcp._doctor_authored_agent_mcp_refs(cfg)
+    mcp._doctor_fork_edition_refs(cfg)
     mcp._doctor_template_mcp_additions()
     mcp._doctor_backend_ability_cards(cfg)
     mcp._doctor_selected_backend_projection(cfg)
