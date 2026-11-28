@@ -26,6 +26,28 @@ describe("resolveHome", () => {
     );
   });
 
+  it("prefers MOONWITNESS_HOME over the legacy KIROCREW_HOME alias", () => {
+    assert.equal(
+      resolveHome({ env: { MOONWITNESS_HOME: OVERRIDE, KIROCREW_HOME: CANONICAL }, os: fakeOs, path }),
+      OVERRIDE,
+    );
+  });
+
+  it("does not fall back to KIROCREW_HOME when MOONWITNESS_HOME is invalid", () => {
+    const root = path.parse(path.resolve(path.sep)).root;
+    assert.equal(
+      resolveHome({ env: { MOONWITNESS_HOME: root, KIROCREW_HOME: OVERRIDE }, os: fakeOs, path }),
+      CANONICAL,
+    );
+  });
+
+  it("keeps KIROCREW_HOME as a backwards-compatible alias", () => {
+    assert.equal(
+      resolveHome({ env: { KIROCREW_HOME: OVERRIDE }, os: fakeOs, path }),
+      OVERRIDE,
+    );
+  });
+
   it("rejects a filesystem root override and falls back to canonical -- parity with paths.py", () => {
     // Backend _valid_override_home refuses a root via `p == p.parent`; Electron
     // must agree or the two read different config/secret homes. The root is
