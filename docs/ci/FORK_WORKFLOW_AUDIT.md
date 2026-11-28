@@ -48,6 +48,19 @@ Do not add a second CodeQL, Dependabot, dependency review or changelog generator
 9. **CodeBuild/larger runners:** all upstream runner groups and AWS CodeBuild paths must remain strictly conditional on the exact upstream repository identity.
 10. **Telemetry and release metadata:** remove upstream-only destinations only after a project-owned alternative is specified.
 
+## Measured fork execution blockers — 2026-11-29
+
+The following items were observed on open Stage 1/Stage 2 pull requests in this fork. They are configuration/runner failures, not evidence that the underlying code is correct or incorrect.
+
+| Surface | Measured behavior | Required action |
+|---|---|---|
+| Privileged AI review lanes (`claude-review.yml`, `codex-review.yml`, Design, UX, First Principles, and the `fork-*` Stage-2 lanes) | Jobs targeting the upstream `kirocrew-runners` group completed before receiving a runner (`runner_id: 0`, no steps). | Provision the intended private hardened runner group for this repository, or separately design/review an equivalent trusted runner. Do not switch these privileged jobs to a generic hosted runner merely to obtain a green check: they use AWS OIDC and the reviewer isolation/egress boundary. |
+| Bedrock-backed review and security-scope lanes | `configure-aws-credentials` could not load credentials; the security-scope candidate step produced no candidate set and the gate correctly failed closed. | Configure repository secret `AWS_BEDROCK_ROLE_ARN` and its narrowly scoped GitHub OIDC trust policy for the trusted review workflows. Never paste the role ARN or credentials into PR comments. |
+| Internal content scan | The scan stopped at its explicit credential precondition before downloading the trusted ruleset. | Configure `KIRO_RELEASE_GATE_ROLE_ARN` and `KIRO_RELEASE_GATE_BUCKET` with read-only access to the expected ruleset objects, or document and review an equivalent fork-owned scanner before merge. |
+| Dependency License Gate | The GitHub Dependency Graph comparison endpoint returned HTTP 403 and the action reported that dependency review is not supported for this repository. | Enable Dependency Graph in repository Settings → Security → Advanced Security, then rerun the gate. This is an unavailable license-review input, not a license finding. |
+| Docker Smoke Test | Both jobs previously failed immediately on the unavailable upstream private runner group. The fork branch now targets `ubuntu-latest`, so the actual wheel/image/probe steps execute on GitHub-hosted runners. | Keep this non-privileged build/test lane on hosted runners; require the amd64 host-reachability and arm64 image-build jobs to pass before merge. |
+
+These measurements do not justify weakening or skipping security gates. Merge readiness still requires the privileged review inputs/runners, successful current-head CI and the independent human review required for security-sensitive changes.
 ## Required release safety gate
 
 Production publishing must be impossible by default on the fork until all project-owned values are configured. Add one explicit repository variable (proposed name \`FORK_RELEASES_ENABLED\`, default absent/false) and gate every publishing caller on both:
