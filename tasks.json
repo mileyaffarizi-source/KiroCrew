@@ -187,7 +187,7 @@
       "agent_slot": "qa-compatibility",
       "title": "Non-Kiro compatibility matrix and fork-safe automation",
       "priority": "P1",
-      "status": "queued",
+      "status": "in_progress",
       "suggested_branch": "agent/uws-05-qa-automation",
       "depends_on": [],
       "owned_paths": [
@@ -222,7 +222,9 @@
         "Desktop build/test matrix",
         "Node/Electron/native module compatibility matrix"
       ],
-      "blocking_note": "Do not make capability claims from documentation alone; mark unmeasured when not exercised."
+      "blocking_note": "Do not make capability claims from documentation alone; mark unmeasured when not exercised.",
+      "started_at": "2026-11-28",
+      "progress_note": "Architecture/inventory contract drafted; implementation remains pending."
     }
   ]
 }
