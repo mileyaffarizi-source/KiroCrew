@@ -7,6 +7,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AcpBackendProbe } from '../api/client'
 import FirstRunHarnessSetup from '../components/FirstRunHarnessSetup'
+import { firstRunDestination } from '../components/FirstRunSignInHold'
 import { renderWithProviders } from './helpers'
 import { probe, status } from './KiroPrerequisiteGateTestUtils'
 
@@ -144,6 +145,29 @@ describe('FirstRunHarnessSetup', () => {
     expect(await screen.findByTestId('harness-setup-bring-your-harness', {}, WAIT)).toBeInTheDocument()
   })
 
+  it('still opens the independent runtime picker when the Kiro bundle cannot be read', async () => {
+    vi.mocked(api.kasBundleStatus).mockRejectedValue(new Error('Kiro bundle unavailable'))
+    renderStep({ installed: true, authenticated: true })
+    expect(await screen.findByRole('radio', { name: /Strands/ }, WAIT)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'stub sign-in' })).not.toBeInTheDocument()
+    expect(screen.getByText(/MOONWITNESS · THE THRESHOLD/i)).toBeInTheDocument()
+  })
+
+  it('routes an authorized first-run owner to runtime setup without a Kiro bundle', () => {
+    expect(firstRunDestination(status({ setup_allowed: true }), undefined)).toBe('setup')
+    expect(firstRunDestination(status({ setup_allowed: false }), { chat_needs_sign_in: true } as never)).toBe('sign-in')
+    expect(firstRunDestination(status({ setup_allowed: false }), undefined)).toBeNull()
+  })
+
+  it('does not preselect a Kiro runtime when the person opens the harness picker', async () => {
+    backends(kiroInstalled, strands)
+    renderStep({ installed: true, authenticated: true })
+    fireEvent.click(await screen.findByTestId('harness-setup-bring-your-harness', {}, WAIT))
+    expect(await screen.findByRole('radio', { name: /Strands/ }, WAIT)).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /Kiro CLI/ })).not.toBeChecked()
+    expect(screen.getByTestId('harness-setup-continue')).toBeDisabled()
+  })
+
   it('lists a missing Kiro CLI with its install command, Continue off and Check again', async () => {
     vi.mocked(api.kiroPrerequisite).mockResolvedValue(status() as never)
     renderStep({ installed: false })
@@ -169,7 +193,8 @@ describe('FirstRunHarnessSetup', () => {
     vi.mocked(api.kiroPrerequisite).mockResolvedValue(status({ installed: true, authenticated: true }) as never)
     renderStep({ installed: true, authenticated: false })
     fireEvent.click(await screen.findByTestId('harness-setup-bring-your-harness', {}, WAIT))
-    expect(await screen.findByRole('radio', { name: /Kiro CLI/ }, WAIT)).toBeChecked()
+    expect(await screen.findByRole('radio', { name: /Kiro CLI/ }, WAIT)).not.toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: /Kiro CLI/ }))
     fireEvent.click(screen.getByTestId('harness-setup-continue'))
     expect(await screen.findByRole('heading', { name: 'Sign in to Kiro CLI' }, WAIT)).toBeInTheDocument()
     expect(api.patchConfig).toHaveBeenCalledWith('agent.kas_bundle', false)
@@ -203,7 +228,8 @@ describe('FirstRunHarnessSetup', () => {
     vi.mocked(api.patchConfig).mockReturnValue(new Promise(() => {}) as never)
     renderStep({ installed: true, authenticated: true })
     fireEvent.click(await screen.findByTestId('harness-setup-bring-your-harness', {}, WAIT))
-    expect(await screen.findByRole('radio', { name: /Kiro CLI/ }, WAIT)).toBeChecked()
+    expect(await screen.findByRole('radio', { name: /Kiro CLI/ }, WAIT)).not.toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: /Kiro CLI/ }))
     fireEvent.click(screen.getByTestId('harness-setup-continue'))
     await waitFor(() => expect(screen.getByTestId('harness-setup-back')).toBeDisabled(), WAIT)
     fireEvent.click(screen.getByTestId('harness-setup-back'))
@@ -229,12 +255,13 @@ describe('FirstRunHarnessSetup', () => {
     expect(await screen.findByTestId('harness-setup-backends-error', {}, WAIT)).toBeInTheDocument()
   })
 
-  it('opens on the harness list with no Back where policy denies KAS, and saves Kiro CLI as itself', async () => {
+  it('opens on the harness list without preselecting a Kiro runtime when policy denies KAS', async () => {
     schemaQuery.value = { schema: new Map([['agent.acp_backend', { enum: ['kiro', 'strands'] }]]), error: null }
     backends(kiroInstalled, strands)
     renderStep({ installed: true, authenticated: true })
-    expect(await screen.findByRole('radio', { name: /Kiro CLI/ }, WAIT)).toBeChecked()
+    expect(await screen.findByRole('radio', { name: /Kiro CLI/ }, WAIT)).not.toBeChecked()
     expect(screen.queryByTestId('harness-setup-bring-your-harness')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: /Kiro CLI/ }))
     expect(screen.queryByTestId('harness-setup-back')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('harness-setup-continue'))
     await screen.findByTestId('harness-setup-ready', {}, WAIT)
