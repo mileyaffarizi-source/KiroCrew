@@ -7,6 +7,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AcpBackendProbe } from '../api/client'
 import FirstRunHarnessSetup from '../components/FirstRunHarnessSetup'
+import { firstRunDestination } from '../components/FirstRunSignInHold'
 import { renderWithProviders } from './helpers'
 import { probe, status } from './KiroPrerequisiteGateTestUtils'
 
@@ -142,6 +143,20 @@ describe('FirstRunHarnessSetup', () => {
     expect(screen.queryByRole('radio', { name: /Built-in harness/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('harness-setup-back'))
     expect(await screen.findByTestId('harness-setup-bring-your-harness', {}, WAIT)).toBeInTheDocument()
+  })
+
+  it('still opens the independent runtime picker when the Kiro bundle cannot be read', async () => {
+    vi.mocked(api.kasBundleStatus).mockRejectedValue(new Error('Kiro bundle unavailable'))
+    renderStep({ installed: true, authenticated: true })
+    expect(await screen.findByRole('radio', { name: /Strands/ }, WAIT)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'stub sign-in' })).not.toBeInTheDocument()
+    expect(screen.getByText(/MOONWITNESS · THE THRESHOLD/i)).toBeInTheDocument()
+  })
+
+  it('routes an authorized first-run owner to runtime setup without a Kiro bundle', () => {
+    expect(firstRunDestination(status({ setup_allowed: true }), undefined)).toBe('setup')
+    expect(firstRunDestination(status({ setup_allowed: false }), { chat_needs_sign_in: true } as never)).toBe('sign-in')
+    expect(firstRunDestination(status({ setup_allowed: false }), undefined)).toBeNull()
   })
 
   it('does not preselect a Kiro runtime when the person opens the harness picker', async () => {
