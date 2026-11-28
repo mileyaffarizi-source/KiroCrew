@@ -34,7 +34,7 @@
       "title": "Neutral ACP runtime selection",
       "priority": "P0",
       "status": "in_progress",
-      "suggested_branch": "work/uws-01-runtime-neutrality-next",
+      "suggested_branch": "work/uws-01-openai-compat-gate",
       "depends_on": [],
       "owned_paths": [
         "src/kiro_crew/agent_sdk/backends.py",
@@ -54,7 +54,8 @@
         "selection migration",
         "backend capability and security regression tests",
         "server-side runtime_setup_required execution fence",
-        "regression coverage for fresh and established data homes"
+        "regression coverage for fresh and established data homes",
+        "OpenAI-compatible runtime setup refusal with compatible error schema"
       ],
       "acceptance": [
         "No implicit KAS/Kiro runtime on an unset backend",
@@ -62,14 +63,15 @@
         "All 12 backend capability/install/policy distinctions remain truthful",
         "ACP tool gate and harness-parity tests pass",
         "Fresh dashboard chat sends cannot fall through to KAS/Kiro before a usable runtime selection is recorded",
-        "Internal session-control create is refused while first-run setup is incomplete"
+        "Internal session-control create is refused while first-run setup is incomplete",
+        "OpenAI-compatible chat is refused while first-run runtime setup is incomplete"
       ],
       "validation": [
         "Focused pytest backend-selection and onboarding tests",
         "Backend security/tool-gate parity tests",
         "Website typecheck and targeted tests"
       ],
-      "progress_note": "MoonWitness Threshold requires explicit runtime selection; chat send and internal session creation return 428 runtime_setup_required until the existing first-run marker is complete. KAS remains only as legacy config default for unguarded CLI/background paths pending universal config-loader state."
+      "progress_note": "MoonWitness Threshold and runtime_setup_required guard now cover dashboard chat, internal session creation and OpenAI-compatible chat. KAS config default remains for non-dashboard/background paths pending entrypoint audit and universal config-loader state."
     },
     {
       "id": "UWS-02",
