@@ -270,6 +270,7 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
       <LookingGhost size={72} />
       <p className="m-0 mt-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">MOONWITNESS · THE THRESHOLD</p>
       <h1 className="m-0 mt-2 max-w-full text-2xl font-semibold tracking-tight text-text-strong">{title}</h1>
+      <p className="m-0 mt-2 max-w-sm text-center text-xs leading-relaxed text-muted">When The Moon Witness, We Share A Message</p>
     </div>
   )
 
