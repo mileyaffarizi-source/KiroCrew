@@ -84,7 +84,7 @@ _resolved_home: Path | None = None
 # resolved home by identity means clearing ``_resolved_home`` invalidates this
 # memo too. In a real process both keys are stable after the first call, so the
 # breadcrumb write happens once per process.
-_config_dir_memo: tuple[str | None, Path | None, Path] | None = None
+_config_dir_memo: tuple[tuple[str, str] | None, Path | None, Path] | None = None
 
 #: The mode :func:`config_dir` creates the data home with. ``0o700`` on POSIX.
 #: Windows keeps the default: CPython maps a ``0o700`` ``mkdir`` there to a
@@ -318,7 +318,7 @@ def _is_windows_system_dir(p: Path) -> bool:
 #: caller in the process agrees on one home. A relative or ``~`` value is likewise
 #: anchored to the cwd and ``HOME`` of the first call. ``None`` means "not yet
 #: computed"; tests reset it with ``_resolved_home``.
-_override_home_pin: tuple[str, Path | None] | None = None
+_override_home_pin: tuple[tuple[str, str], Path | None] | None = None
 
 #: The data homes :func:`run_with_data_home` pinned, by thread ident.
 _pinned_homes: dict[int, Path] = {}
@@ -341,26 +341,34 @@ def run_with_data_home(home: Path, target: Callable[..., object], *args: object)
         del _pinned_homes[ident]
 
 
-def _valid_override_home() -> Path | None:
-    """Return the resolved ``KIROCREW_HOME`` override iff it is set AND valid.
+def _home_override_key() -> tuple[str, str] | None:
+    """The active data-home override, preferring MoonWitness over the legacy alias."""
+    preferred = os.environ.get("MOONWITNESS_HOME")
+    if preferred:
+        return ("MOONWITNESS_HOME", preferred)
+    legacy = os.environ.get("KIROCREW_HOME")
+    return ("KIROCREW_HOME", legacy) if legacy else None
 
-    A filesystem/drive root (``/`` on POSIX, ``C:\\`` on Windows) or a known
-    POSIX system directory (``/usr``, ``/System``, ``/etc``) is refused —
-    ``config_dir()`` ignores it and falls back to the default home. Shared by
-    ``config_dir()`` and ``data_home()`` so both agree on when an override is
-    actually selected. Resolved once per distinct raw value; see
-    :data:`_override_home_pin`.
+
+def _valid_override_home() -> Path | None:
+    """Return the resolved MoonWitness or legacy KIROCREW_HOME override if valid.
+
+    MOONWITNESS_HOME is authoritative when set. KIROCREW_HOME remains a
+    backwards-compatible alias for existing scripts, containers and deployments.
+    A filesystem/drive root or known POSIX system directory is refused, with the
+    same safety checks for both names. The chosen (name, raw value) pair is pinned
+    so changing either variable cannot accidentally reuse the previous path.
     """
     global _override_home_pin
-    override = os.environ.get("KIROCREW_HOME")
-    if not override:
+    override_key = _home_override_key()
+    if override_key is None:
         return None
     pin = _override_home_pin
-    if pin is not None and pin[0] == override:
+    if pin is not None and pin[0] == override_key:
         return pin[1]
-    resolved = Path(override).expanduser().resolve()
+    resolved = Path(override_key[1]).expanduser().resolve()
     p = None if _is_unsafe_home(resolved) else resolved
-    _override_home_pin = (override, p)
+    _override_home_pin = (override_key, p)
     return p
 
 
@@ -801,7 +809,7 @@ def config_dir() -> Path:
     # Before the memo, which is process-wide: a thread's pin must not enter it.
     if _pinned_homes and (pinned := _pinned_homes.get(threading.get_ident())) is not None:
         return pinned
-    override_raw = os.environ.get("KIROCREW_HOME")
+    override_raw = _home_override_key()
     memo = _config_dir_memo
     if memo is not None and memo[0] == override_raw and memo[1] is _resolved_home:
         return memo[2]
@@ -813,10 +821,11 @@ def config_dir() -> Path:
         p.mkdir(parents=True, exist_ok=True, mode=_HOME_CREATE_MODE)
         _config_dir_memo = (override_raw, _resolved_home, p)
         return p
-    if os.environ.get("KIROCREW_HOME"):
+    if override_raw is not None:
         logger.warning(
-            "KIROCREW_HOME=%s is a system directory, ignoring",
-            os.environ.get("KIROCREW_HOME"),
+            "%s=%s is a system directory, ignoring",
+            override_raw[0],
+            override_raw[1],
         )
     d = _resolve_default_home()
     d.mkdir(parents=True, exist_ok=True, mode=_HOME_CREATE_MODE)  # as above
