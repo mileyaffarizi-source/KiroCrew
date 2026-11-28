@@ -3,13 +3,17 @@
 The durable setup marker is owned by KiroPrerequisiteService. This module only
 reads its public state; it does not choose or start an ACP backend.
 """
+
 from __future__ import annotations
 
 from aiohttp import web
 
 
 def runtime_setup_required_response(
-    request: web.Request, *, operation: str, openai_compatible: bool = False
+    request: web.Request,
+    *,
+    operation: str,
+    openai_compatible: bool = False,
 ) -> web.Response | None:
     """Refuse execution on a fresh data home until a usable runtime is selected.
 
