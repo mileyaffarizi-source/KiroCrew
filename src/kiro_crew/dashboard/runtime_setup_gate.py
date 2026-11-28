@@ -3,6 +3,7 @@
 The durable setup marker is owned by KiroPrerequisiteService. This module only
 reads its public state; it does not choose or start an ACP backend.
 """
+
 from __future__ import annotations
 
 from aiohttp import web
