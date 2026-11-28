@@ -30,6 +30,7 @@ from kiro_crew.acp import session_provider_keepalive as _sp_keepalive
 from kiro_crew.acp import session_provider_mcp_reinject as _sp_mcp_reinject
 from kiro_crew.acp import session_provider_native_children as _sp_children
 from kiro_crew.acp import session_provider_new_conversation as _sp_new_conversation
+from kiro_crew.acp import session_provider_permissions as _sp_permissions
 from kiro_crew.acp import session_provider_shared as _sp_shared
 from kiro_crew.acp import stale_compaction
 from kiro_crew.acp.client import (
@@ -53,7 +54,6 @@ from kiro_crew.acp.runtime import (
     AcpSessionHandle,
 )
 from kiro_crew.acp.session_handle_model_selection import kas_auto_judged_ids
-from kiro_crew.acp.session_provider_helpers import _handle_str, _prompts_since
 from kiro_crew.acp.types import (
     ACP_BACKEND_CODEX,
     ACP_BACKEND_KAS,
@@ -98,10 +98,27 @@ from kiro_crew.session_token_sig import (  # noqa: F401 - session_provider_claim
 )
 from kiro_crew.tracing import turn_anomalies
 from kiro_crew.tracing import turns as trace_turns
-from kiro_crew.trust_patterns import GrantDeadline
 
 logger = logging.getLogger(__name__)
 
+
+def _prompts_since(turn: tuple[Any, Any]) -> int:
+    """Prompts written on *turn*'s handle since the turn began, or 0 when unknown."""
+    handle, before = turn
+    after = getattr(handle, "prompts_written", 0)
+    if isinstance(before, int) and isinstance(after, int):
+        return max(0, after - before)
+    return 0
+
+
+def _handle_str(name: str) -> property:
+    """A read-only property forwarding the handle's str field *name*, see ``AcpSessionHandle``."""
+
+    def read(self: AcpSessionProvider) -> str:
+        value = getattr(self._handle, name, "")
+        return value if isinstance(value, str) else ""
+
+    return property(read, doc=f"See ``AcpSessionHandle.{name}``.")
 
 
 class AcpSessionProvider(LLMProvider):
@@ -1198,52 +1215,11 @@ class AcpSessionProvider(LLMProvider):
         except AcpRuntimeError as exc:
             raise AcpError(str(exc)) from exc
 
-    async def approve_tool(
-        self,
-        request_id: str | int,
-        option_id: str | None = None,
-        *,
-        always: bool = False,
-        deadline: GrantDeadline | None = None,
-        withdraw_if: Callable[[], bool] | None = None,
-        deny_waivers: frozenset[str] = frozenset(),
-    ) -> bool:
-        """Approve a pending tool permission request. Accepts an explicit
-        option_id (signature parity with AcpClient.approve_tool); falls back to
-        allow_always/allow_once from `always`. A ``deadline`` is passed on to
-        the handle, which raises ``GrantEnded`` rather than send once it passes.
-        *withdraw_if* and *deny_waivers* are the handle's (see
-        AcpSessionHandle.approve_tool)."""
-        resolved = option_id or ("allow_always" if always else "allow_once")
-        withdrawal: dict[str, Any] = {}
-        if withdraw_if is not None:
-            withdrawal["withdraw_if"] = withdraw_if
-        if deny_waivers:
-            withdrawal["deny_waivers"] = deny_waivers
-        if deadline is None:
-            return await self._guarded(
-                self._handle.approve_tool(request_id, option_id=resolved, **withdrawal)
-            )
-        return await self._guarded(
-            self._handle.approve_tool(
-                request_id, option_id=resolved, deadline=deadline, **withdrawal
-            )
-        )
-
-    def take_batch_refusal(self, request_id: str | int) -> str | None:
-        """The handle's batch-guard refusal reason for *request_id*, taken once."""
-        return self._handle.take_batch_refusal(request_id)
-
-    async def reject_tool(self, request_id: str | int, reason: str = "") -> None:
-        """Reject a pending tool permission request.
-
-        *reason* is what the person typed with the rejection, passed on only when
-        given (see ``AcpSessionHandle.reject_tool``).
-        """
-        if reason:
-            await self._guarded(self._handle.reject_tool(request_id, reason=reason))
-        else:
-            await self._guarded(self._handle.reject_tool(request_id))
+    # Permission answers and kept refusal reasons: ``kiro_crew.acp.session_provider_permissions``.
+    approve_tool = _sp_permissions.approve_tool
+    take_batch_refusal = _sp_permissions.take_batch_refusal
+    take_floor_refusal = _sp_permissions.take_floor_refusal
+    reject_tool = _sp_permissions.reject_tool
 
     async def cancel(self, *, wait_ack_timeout: float = 0.0) -> CancelOutcome:
         """Cancel the current turn."""
