@@ -37,6 +37,8 @@ Current implementation in the runtime-neutrality workstream:
 - When the marker is true, the existing execution path is unchanged.
 - If the service or marker is unavailable/unknown, the helper does not infer that setup is incomplete; it leaves the existing route behavior unchanged. Production startup must continue registering the prerequisite service.
 
+The same guard is now applied to the OpenAI-compatible `POST /v1/chat/completions` endpoint. That endpoint keeps its OpenAI error shape (`error.message`, `error.type`, `error.code`) while returning HTTP 428 and the same machine-readable `runtime_setup_required` code.
+
 The response points the user to The Threshold or Settings → Agent Harness. This prevents “Set up later” from silently running a new install through the legacy KAS default on these dashboard execution paths.
 
 The KAS default constant and governance floor are intentionally not changed yet. The config loader still needs a non-runtime “unselected” representation for all non-dashboard consumers (CLI, scheduled jobs, apps and plugin dispatch) before the legacy fallback can be removed safely. The current gate is an execution fence, not a claim that every CLI/background dispatch path has been made provider-neutral.

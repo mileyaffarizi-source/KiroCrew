@@ -335,6 +335,14 @@ async def api_completions(request: web.Request) -> web.StreamResponse:
                     status=400,
                 )
 
+    from kiro_crew.dashboard.runtime_setup_gate import runtime_setup_required_response
+
+    setup_refusal = runtime_setup_required_response(
+        request, operation="openai.chat.completions", openai_compatible=True
+    )
+    if setup_refusal is not None:
+        return setup_refusal
+
     agent = model
 
     prompt = _flatten_messages(messages)

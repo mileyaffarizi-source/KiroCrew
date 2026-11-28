@@ -9,7 +9,7 @@ from aiohttp import web
 
 
 def runtime_setup_required_response(
-    request: web.Request, *, operation: str
+    request: web.Request, *, operation: str, openai_compatible: bool = False
 ) -> web.Response | None:
     """Refuse execution on a fresh data home until a usable runtime is selected.
 
@@ -20,16 +20,28 @@ def runtime_setup_required_response(
     service = request.app.get("kiro_prerequisite_service")
     if service is None or getattr(service, "initial_setup_complete", None) is not False:
         return None
-    return web.json_response(
+    message = (
+        "MoonWitness is not ready to run this mission yet. Choose and "
+        "install a permitted agent runtime in The Threshold or "
+        "Settings → Agent Harness."
+    )
+    body = (
         {
-            "error": (
-                "MoonWitness is not ready to run this mission yet. Choose and "
-                "install a permitted agent runtime in The Threshold or "
-                "Settings → Agent Harness."
-            ),
+            "error": {
+                "message": message,
+                "type": "service_unavailable_error",
+                "code": "runtime_setup_required",
+            },
             "code": "runtime_setup_required",
             "surface": "the_threshold",
             "operation": operation,
-        },
-        status=428,
+        }
+        if openai_compatible
+        else {
+            "error": message,
+            "code": "runtime_setup_required",
+            "surface": "the_threshold",
+            "operation": operation,
+        }
     )
+    return web.json_response(body, status=428)
