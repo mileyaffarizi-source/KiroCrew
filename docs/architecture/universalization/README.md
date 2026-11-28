@@ -1,7 +1,7 @@
 # MoonWitness Architecture — Universalization
 
 This index groups the fork-specific architecture contracts and migration notes
-that keep upstream KiroCrew reusable as the MoonWitness runtime foundation.
+that keep the upstream Kiro Crew foundation reusable as the MoonWitness runtime foundation.
 
 | Document | Purpose |
 |---|---|
