@@ -71,7 +71,7 @@
       "agent_slot": "data-home",
       "title": "Product-neutral data/config paths and migration",
       "priority": "P0",
-      "status": "queued",
+      "status": "in_progress",
       "suggested_branch": "agent/uws-02-data-home",
       "depends_on": [],
       "owned_paths": [
@@ -104,7 +104,9 @@
         "Path resolver tests on Windows/macOS/Linux",
         "Migration interruption/rollback tests",
         "Permission and symlink tests"
-      ]
+      ],
+      "started_at": "2026-11-28",
+      "progress_note": "Architecture/inventory contract drafted; implementation remains pending."
     },
     {
       "id": "UWS-03",
