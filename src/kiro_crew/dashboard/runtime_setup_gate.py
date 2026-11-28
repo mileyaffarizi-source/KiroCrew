@@ -25,23 +25,26 @@ def runtime_setup_required_response(
         "install a permitted agent runtime in The Threshold or "
         "Settings → Agent Harness."
     )
-    body = (
-        {
-            "error": {
-                "message": message,
-                "type": "service_unavailable_error",
+    if openai_compatible:
+        return web.json_response(
+            {
+                "error": {
+                    "message": message,
+                    "type": "service_unavailable_error",
+                    "code": "runtime_setup_required",
+                },
                 "code": "runtime_setup_required",
+                "surface": "the_threshold",
+                "operation": operation,
             },
-            "code": "runtime_setup_required",
-            "surface": "the_threshold",
-            "operation": operation,
-        }
-        if openai_compatible
-        else {
+            status=428,
+        )
+    return web.json_response(
+        {
             "error": message,
             "code": "runtime_setup_required",
             "surface": "the_threshold",
             "operation": operation,
-        }
+        },
+        status=428,
     )
-    return web.json_response(body, status=428)
