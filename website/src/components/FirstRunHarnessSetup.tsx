@@ -70,7 +70,11 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
   const backendsQ = useQuery({ queryKey: ['acpBackends'], queryFn: () => api.acpBackends() })
   const crewSignIn = useKasLoginStatus()
   const bundle = bundleQ.data
-  const builtInOk = !bundle?.host_unsupported
+  // A missing/unreadable bundle is not evidence that a Kiro engine is available.
+  // The MoonWitness Threshold must work with independent ACP harnesses.
+  const builtInOk = bundle !== undefined
+    && !bundle.host_unsupported
+    && (bundle.engine_choice ?? (bundle.enabled ? 'engine' : 'kiro_cli')) === 'engine'
   const cliInstalled = status?.installed === true
   const cliSignedIn = cliInstalled && status?.authenticated === true
   const crewSignedIn = crewSignIn.data?.authenticated === true
@@ -264,7 +268,8 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
         </IconButton>
       ) : null}
       <LookingGhost size={72} />
-      <h1 className="m-0 mt-4 max-w-full text-2xl font-semibold tracking-tight text-text-strong">{title}</h1>
+      <p className="m-0 mt-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">MOONWITNESS · THE THRESHOLD</p>
+      <h1 className="m-0 mt-2 max-w-full text-2xl font-semibold tracking-tight text-text-strong">{title}</h1>
     </div>
   )
 
