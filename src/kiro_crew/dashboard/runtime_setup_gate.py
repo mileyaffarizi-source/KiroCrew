@@ -9,7 +9,10 @@ from aiohttp import web
 
 
 def runtime_setup_required_response(
-    request: web.Request, *, operation: str, openai_compatible: bool = False
+    request: web.Request,
+    *,
+    operation: str,
+    openai_compatible: bool = False,
 ) -> web.Response | None:
     """Refuse execution on a fresh data home until a usable runtime is selected.
 

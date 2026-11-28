@@ -15,7 +15,9 @@ class _SetupService:
 
 
 @pytest.mark.asyncio
-async def test_fresh_install_refuses_chat_send_until_runtime_is_selected(tmp_path, monkeypatch):
+async def test_fresh_install_refuses_chat_send_until_runtime_is_selected(
+    tmp_path, monkeypatch
+):
     monkeypatch.setattr("kiro_crew.dashboard.state.config_dir", lambda: tmp_path)
     state = _make_state(tmp_path)
     app = _make_app(state)
@@ -24,7 +26,10 @@ async def test_fresh_install_refuses_chat_send_until_runtime_is_selected(tmp_pat
     async with TestClient(TestServer(app)) as client:
         response = await client.post(
             "/api/chat?ws=1",
-            json={"slot": "mission-before-runtime-choice", "message": "Start a mission"},
+            json={
+                "slot": "mission-before-runtime-choice",
+                "message": "Start a mission",
+            },
         )
         body = await response.json()
 
@@ -63,7 +68,9 @@ async def test_established_install_can_send_after_runtime_setup(tmp_path, monkey
 
 
 @pytest.mark.asyncio
-async def test_internal_session_create_is_refused_before_body_or_session_work(monkeypatch):
+async def test_internal_session_create_is_refused_before_body_or_session_work(
+    monkeypatch,
+):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
@@ -72,8 +79,12 @@ async def test_internal_session_create_is_refused_before_body_or_session_work(mo
     request = SimpleNamespace(
         app={"kiro_prerequisite_service": _SetupService(False)}
     )
-    monkeypatch.setattr(session_control, "_require_internal", AsyncMock(return_value=None))
-    body_read = AsyncMock(side_effect=AssertionError("body must not be read before runtime setup"))
+    monkeypatch.setattr(
+        session_control, "_require_internal", AsyncMock(return_value=None)
+    )
+    body_read = AsyncMock(
+        side_effect=AssertionError("body must not be read before runtime setup")
+    )
     monkeypatch.setattr(session_control, "_body", body_read)
 
     response = await session_control.api_session_control_create(request)

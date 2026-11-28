@@ -20,3 +20,7 @@ they explain structure and rationale and link out to
 
 `design-notes/` holds narrow design records that have no owning module spec: see
 [its index](design-notes/README.md).
+
+## Fork architecture
+
+The MoonWitness fork's runtime-neutrality and host-control-plane notes are indexed in [universalization/](universalization/README.md).
