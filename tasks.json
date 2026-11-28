@@ -195,7 +195,7 @@
         "website/electron/test/",
         "website/integration/",
         "website/playwright/",
-        " .github/workflows/",
+        ".github/workflows/",
         "docs/ci/"
       ],
       "excluded_paths": [
