@@ -61,6 +61,26 @@ async def test_established_install_can_send_after_runtime_setup(tmp_path, monkey
     assert state.get_slot("configured-runtime-chat") is not None
 
 
+@pytest.mark.asyncio
+async def test_internal_session_create_is_refused_before_body_or_session_work(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from kiro_crew.dashboard.handlers import session_control
+
+    request = SimpleNamespace(
+        app={"kiro_prerequisite_service": _SetupService(False)}
+    )
+    monkeypatch.setattr(session_control, "_require_internal", AsyncMock(return_value=None))
+    body_read = AsyncMock(side_effect=AssertionError("body must not be read before runtime setup"))
+    monkeypatch.setattr(session_control, "_body", body_read)
+
+    response = await session_control.api_session_control_create(request)
+
+    assert response.status == 428
+    body_read.assert_not_awaited()
+
+
 def test_missing_prerequisite_service_is_unknown_not_an_implicit_refusal():
     from types import SimpleNamespace
 
