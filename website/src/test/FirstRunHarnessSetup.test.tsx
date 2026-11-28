@@ -151,6 +151,7 @@ describe('FirstRunHarnessSetup', () => {
     expect(await screen.findByRole('radio', { name: /Strands/ }, WAIT)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'stub sign-in' })).not.toBeInTheDocument()
     expect(screen.getByText(/MOONWITNESS · THE THRESHOLD/i)).toBeInTheDocument()
+    expect(screen.getByText('When The Moon Witness, We Share A Message')).toBeInTheDocument()
   })
 
   it('routes an authorized first-run owner to runtime setup without a Kiro bundle', () => {
