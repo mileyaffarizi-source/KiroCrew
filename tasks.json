@@ -33,7 +33,7 @@
       "agent_slot": "runtime-neutrality",
       "title": "Neutral ACP runtime selection",
       "priority": "P0",
-      "status": "queued",
+      "status": "in_progress",
       "suggested_branch": "agent/uws-01-runtime-neutrality",
       "depends_on": [],
       "owned_paths": [
@@ -64,7 +64,9 @@
         "Focused pytest backend-selection and onboarding tests",
         "Backend security/tool-gate parity tests",
         "Website typecheck and targeted tests"
-      ]
+      ],
+      "started_at": "2026-11-28",
+      "progress_note": "First-run provider picker updated; backend no-selection gate remains pending."
     },
     {
       "id": "UWS-02",
