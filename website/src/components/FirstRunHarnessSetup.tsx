@@ -70,7 +70,11 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
   const backendsQ = useQuery({ queryKey: ['acpBackends'], queryFn: () => api.acpBackends() })
   const crewSignIn = useKasLoginStatus()
   const bundle = bundleQ.data
-  const builtInOk = !bundle?.host_unsupported
+  // A missing/unreadable bundle is not evidence that a Kiro engine is available.
+  // The MoonWitness Threshold must work with independent ACP harnesses.
+  const builtInOk = bundle !== undefined
+    && !bundle.host_unsupported
+    && (bundle.engine_choice ?? (bundle.enabled ? 'engine' : 'kiro_cli')) === 'engine'
   const cliInstalled = status?.installed === true
   const cliSignedIn = cliInstalled && status?.authenticated === true
   const crewSignedIn = crewSignIn.data?.authenticated === true
@@ -94,8 +98,9 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
     .map(list.probe)
     .filter((b): b is AcpBackendProbe => !!b && b.independent_setup === true)
 
-  // "Bring your harness" starts on Kiro CLI when it can run; otherwise nothing is picked.
-  const harnessDefault = cliInstalled && kiroCliAllowed ? KIRO_CLI : ''
+  // No vendor is preselected on a fresh install. The person chooses the runtime
+  // after seeing the independently installable harnesses and their readiness.
+  const harnessDefault = ''
   const [picked, setPicked] = useState<string | null>(null)
   const pick = picked ?? harnessDefault
   // Without a usable built-in harness, "Sign in to Kiro" has nothing to save: open on the list.
@@ -263,7 +268,9 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
         </IconButton>
       ) : null}
       <LookingGhost size={72} />
-      <h1 className="m-0 mt-4 max-w-full text-2xl font-semibold tracking-tight text-text-strong">{title}</h1>
+      <p className="m-0 mt-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">MOONWITNESS · THE THRESHOLD</p>
+      <h1 className="m-0 mt-2 max-w-full text-2xl font-semibold tracking-tight text-text-strong">{title}</h1>
+      <p className="m-0 mt-2 max-w-sm text-center text-xs leading-relaxed text-muted">When The Moon Witness, We Share A Message</p>
     </div>
   )
 
@@ -367,23 +374,41 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
           ? i18nT('components.kasLogin.sign_in_to_kiro')
           : i18nT('components.firstRunHarnessSetup.start_title'), false)}
         <div className="mt-5 flex w-full flex-col gap-2" data-testid="harness-setup-start-choices">
+          {codeStep ? null : (
+            <Btn
+              type="button"
+              className={choiceClass}
+              disabled={saveMut.isPending}
+              onClick={() => goTo('harness')}
+              data-testid="harness-setup-bring-your-harness"
+            >
+              {i18nT('components.firstRunHarnessSetup.bring_your_harness')}
+            </Btn>
+          )}
+          {codeStep ? null : (
+            <div className="my-1 flex items-center gap-3 text-[12px] text-muted">
+              <Trans
+                i18nKey="components.kasLogin.or_divider"
+                components={{ line: <span className="h-px flex-1 bg-border" aria-hidden="true" />, or: <span /> }}
+              />
+            </div>
+          )}
           {kiroContinue ? (
             <>
-            {/* Says why there are no sign-in choices: the account this saves the built-in harness for. */}
-            {crewSignIn.data?.provider ? (
-              <p className="m-0 mb-1 text-center text-sm text-muted" data-testid="harness-setup-signed-in-as">
-                {i18nT('app.signed_in_with', { provider: providerLabelFromWire(crewSignIn.data.provider) })}
-              </p>
-            ) : null}
-            <SendBtn
-              type="button"
-              className="w-full"
-              busy={saveMut.isPending}
-              onClick={() => void save(BUILT_IN)}
-              data-testid="harness-setup-continue-with-kiro"
-            >
-              {i18nT('components.firstRunHarnessSetup.continue_with_kiro')}
-            </SendBtn>
+              {crewSignIn.data?.provider ? (
+                <p className="m-0 mb-1 text-center text-sm text-muted" data-testid="harness-setup-signed-in-as">
+                  {i18nT('app.signed_in_with', { provider: providerLabelFromWire(crewSignIn.data.provider) })}
+                </p>
+              ) : null}
+              <SendBtn
+                type="button"
+                className="w-full"
+                busy={saveMut.isPending}
+                onClick={() => void save(BUILT_IN)}
+                data-testid="harness-setup-continue-with-kiro"
+              >
+                {i18nT('components.firstRunHarnessSetup.continue_with_kiro')}
+              </SendBtn>
             </>
           ) : crewStatusKnown ? (
             <div data-testid="harness-setup-sign-in">
@@ -392,37 +417,18 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
               </SignInBackContext.Provider>
             </div>
           ) : null}
-          {codeStep ? null : (
-            <>
-              <div className="my-1 flex items-center gap-3 text-[12px] text-muted">
-                <Trans
-                  i18nKey="components.kasLogin.or_divider"
-                  components={{ line: <span className="h-px flex-1 bg-border" aria-hidden="true" />, or: <span /> }}
-                />
-              </div>
-              {cliReady ? (
-                <Btn
-                  type="button"
-                  className={choiceClass}
-                  disabled={saveMut.isPending}
-                  onClick={() => void save(KIRO_CLI)}
-                  data-testid="harness-setup-continue-with-kiro-cli"
-                >
-                  <HarnessLogo id={KIRO_CLI} size={16} />
-                  {i18nT('components.firstRunHarnessSetup.continue_with_kiro_cli')}
-                </Btn>
-              ) : null}
-              <Btn
-                type="button"
-                className={choiceClass}
-                disabled={saveMut.isPending}
-                onClick={() => goTo('harness')}
-                data-testid="harness-setup-bring-your-harness"
-              >
-                {i18nT('components.firstRunHarnessSetup.bring_your_harness')}
-              </Btn>
-            </>
-          )}
+          {cliReady && !codeStep ? (
+            <Btn
+              type="button"
+              className={choiceClass}
+              disabled={saveMut.isPending}
+              onClick={() => void save(KIRO_CLI)}
+              data-testid="harness-setup-continue-with-kiro-cli"
+            >
+              <HarnessLogo id={KIRO_CLI} size={16} />
+              {i18nT('components.firstRunHarnessSetup.continue_with_kiro_cli')}
+            </Btn>
+          ) : null}
           <ErrorNotice
             testId="harness-setup-read-error"
             className="mt-1"
@@ -439,8 +445,9 @@ export default function FirstRunHarnessSetup({ status, onDone }: {
   }
 
   // ── harness: Bring your harness ──
-  // Kiro CLI is always listed first; missing, it shows how to install it.
-  const ids = [kiroCliAllowed ? KIRO_CLI : '', ...others.map(b => b.id)].filter(Boolean)
+  // Independent harnesses lead the list. Kiro CLI remains available as an
+  // explicit compatibility choice, but never becomes the implicit first pick.
+  const ids = [...others.map(b => b.id), ...(kiroCliAllowed ? [KIRO_CLI] : [])]
   const kiroProbe: AcpBackendProbe = list.probe(KIRO_CLI)
     ?? { id: KIRO_CLI, policy_id: KIRO_CLI, selectable: true, independent_setup: false, installed: 'missing',
       missing_components: [], install_command: '', restart_required: false }

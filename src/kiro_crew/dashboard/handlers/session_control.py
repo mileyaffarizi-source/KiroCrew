@@ -446,6 +446,11 @@ async def api_session_control_create(request: web.Request) -> web.Response:
     refused = await _require_internal(request)
     if refused is not None:
         return refused
+    from kiro_crew.dashboard.runtime_setup_gate import runtime_setup_required_response
+
+    setup_refusal = runtime_setup_required_response(request, operation="session.create")
+    if setup_refusal is not None:
+        return setup_refusal
     state: DashboardState = request.app["state"]
     try:
         body = await _body(request)

@@ -63,6 +63,20 @@ export function builtInEngineOn(bundle: KasBundleStatus): boolean {
 }
 
 /**
+ * Resolve first-run routing independently from the optional Kiro engine bundle.
+ * An authorized owner gets the runtime picker even when Kiro is disabled,
+ * unavailable or unreadable. Kiro sign-in is only a secondary, explicit path.
+ */
+export function firstRunDestination(
+  status: KiroPrerequisiteStatus | undefined,
+  bundle: KasBundleStatus | undefined,
+): 'setup' | 'sign-in' | null {
+  if (status?.setup_allowed === true) return 'setup'
+  if (bundle?.chat_needs_sign_in === true) return 'sign-in'
+  return null
+}
+
+/**
  * The app, hidden on a first run behind one of two screens.
  *
  * With the built-in engine on (`GET /api/kas-bundle`), the first-run harness
@@ -109,11 +123,9 @@ export default function FirstRunSignInHold({ hold, status, resolved, undecided =
     staleTime: 0,
   })
   const answered = reading && bundle.fetchStatus === 'idle' && !bundle.isPending
-  if (answered && bundle.isSuccess) {
-    // Only someone who may do setup (the owner) gets the harness step; anyone else
-    // falls through to the sign-in branch, which answers false for non-owners.
-    if (builtInEngineOn(bundle.data) && status?.setup_allowed === true) needed.current = 'setup'
-    else if (bundle.data.chat_needs_sign_in === true) needed.current = 'sign-in'
+  if (answered) {
+    const destination = firstRunDestination(status, bundle.isSuccess ? bundle.data : undefined)
+    if (destination) needed.current = destination
   }
   const held = asking && needed.current !== ''
   const signIn = useKasLoginStatus({ enabled: held && needed.current === 'sign-in' })

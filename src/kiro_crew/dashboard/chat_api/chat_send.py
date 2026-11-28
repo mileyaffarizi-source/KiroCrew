@@ -330,6 +330,11 @@ async def _api_chat_send(request: web.Request) -> web.StreamResponse:
 
     _timing_t0 = turn_timing.now()
     state: DashboardState = request.app["state"]
+    from kiro_crew.dashboard.runtime_setup_gate import runtime_setup_required_response
+
+    setup_refusal = runtime_setup_required_response(request, operation="chat.send")
+    if setup_refusal is not None:
+        return setup_refusal
     body, body_err = await read_bounded_json(request, max_bytes=None)
     if body_err is not None:
         return body_err
