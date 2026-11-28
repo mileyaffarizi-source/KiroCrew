@@ -1,0 +1,228 @@
+{
+  "schema_version": "1.0.0",
+  "project": "Universal Agent Workspace",
+  "repository": "mileyaffarizi-source/KiroCrew",
+  "baseline": {
+    "branch": "main",
+    "commit": "980f8df7b8baa33a37ae17f032c0a485f8faaecb",
+    "audited_at": "2026-11-28"
+  },
+  "tracking": {
+    "github_issues_enabled": false,
+    "reason": "GitHub Issues is disabled for this repository (API response 410). Use this manifest and pull requests until Issues are enabled.",
+    "coordination": "one isolated branch and one PR per workstream"
+  },
+  "policy": {
+    "max_parallel_workstreams": 5,
+    "default_branch_writable_by_agents": false,
+    "require_tests": true,
+    "require_security_review_for": [
+      "runtime launch",
+      "tool permissions",
+      "secrets",
+      "host pairing",
+      "remote execution",
+      "update signing"
+    ],
+    "conflict_rule": "Each workstream may modify only owned_paths. Cross-boundary changes require a contract update and review before implementation.",
+    "integration_branch": "work/universalization-foundation"
+  },
+  "workstreams": [
+    {
+      "id": "UWS-01",
+      "agent_slot": "runtime-neutrality",
+      "title": "Neutral ACP runtime selection",
+      "priority": "P0",
+      "status": "queued",
+      "suggested_branch": "agent/uws-01-runtime-neutrality",
+      "depends_on": [],
+      "owned_paths": [
+        "src/kiro_crew/agent_sdk/backends.py",
+        "src/kiro_crew/config/",
+        "src/kiro_crew/agent_sdk/",
+        "src/kiro_crew/dashboard/",
+        "website/src/"
+      ],
+      "excluded_paths": [
+        "src/kiro_crew/config/paths.py",
+        "website/electron/",
+        "packaging/"
+      ],
+      "deliverables": [
+        "neutral first-run backend selection",
+        "KAS/Kiro optional-only behavior",
+        "selection migration",
+        "backend capability and security regression tests"
+      ],
+      "acceptance": [
+        "No implicit KAS/Kiro runtime on an unset backend",
+        "At least one non-Kiro runtime works on a clean host without Kiro credentials/binary",
+        "All 12 backend capability/install/policy distinctions remain truthful",
+        "ACP tool gate and harness-parity tests pass"
+      ],
+      "validation": [
+        "Focused pytest backend-selection and onboarding tests",
+        "Backend security/tool-gate parity tests",
+        "Website typecheck and targeted tests"
+      ]
+    },
+    {
+      "id": "UWS-02",
+      "agent_slot": "data-home",
+      "title": "Product-neutral data/config paths and migration",
+      "priority": "P0",
+      "status": "queued",
+      "suggested_branch": "agent/uws-02-data-home",
+      "depends_on": [],
+      "owned_paths": [
+        "src/kiro_crew/config/paths.py",
+        "src/kiro_crew/data_home_owner.py",
+        "website/electron/home-dir.js",
+        "test/test_lazy_data_home_paths.py",
+        "test/test_data_home_owner.py",
+        "test/test_dashboard_origin_data_home.py"
+      ],
+      "excluded_paths": [
+        "website/electron/package.json",
+        "src/kiro_crew/agent_sdk/backends.py",
+        "src/kiro_crew/config/defaults.json"
+      ],
+      "deliverables": [
+        "cross-platform path identity contract",
+        "neutral home override with legacy alias",
+        "idempotent non-destructive migration",
+        "Python/Electron resolver parity tests"
+      ],
+      "acceptance": [
+        "New installs use product-owned data paths",
+        "Existing ~/.kiro/crew and ~/.kirocrew data remains recoverable",
+        "Python and Electron resolve the same path",
+        "Secrets stay owner-only and are never logged",
+        "Migration supports interruption and rollback"
+      ],
+      "validation": [
+        "Path resolver tests on Windows/macOS/Linux",
+        "Migration interruption/rollback tests",
+        "Permission and symlink tests"
+      ]
+    },
+    {
+      "id": "UWS-03",
+      "agent_slot": "desktop-distribution",
+      "title": "Desktop, package and updater identity decoupling",
+      "priority": "P1",
+      "status": "queued",
+      "suggested_branch": "agent/uws-03-desktop-identity",
+      "depends_on": [],
+      "owned_paths": [
+        "website/electron/",
+        "website/package.json",
+        "pyproject.toml",
+        "packaging/",
+        "docker/",
+        "install.sh",
+        "install.ps1"
+      ],
+      "excluded_paths": [
+        "src/kiro_crew/config/paths.py",
+        "src/kiro_crew/agent_sdk/backends.py"
+      ],
+      "deliverables": [
+        "identity coupling inventory",
+        "product identity manifest",
+        "project-owned update/release endpoint plan",
+        "desktop compatibility and migration tests"
+      ],
+      "acceptance": [
+        "No Amazon bundle identifier in independent production installer",
+        "No independent installer points at upstream update feeds",
+        "Signing/update validation remains enforced",
+        "Protocol migration is backwards-compatible",
+        "All required upstream notices and license files remain"
+      ],
+      "validation": [
+        "Electron unit tests",
+        "Desktop package build on supported OS matrix",
+        "Updater and deep-link tests"
+      ],
+      "blocking_note": "Do not replace updater URLs until project-owned feeds/signing are configured. Defer public product name and logo."
+    },
+    {
+      "id": "UWS-04",
+      "agent_slot": "arsy-control-plane",
+      "title": "Arsy Go Control Plane / Host Agent contract",
+      "priority": "P1",
+      "status": "queued",
+      "suggested_branch": "agent/uws-04-arsy-contract",
+      "depends_on": [],
+      "owned_paths": [
+        "docs/architecture/universalization/"
+      ],
+      "excluded_paths": [
+        "external Arsy repository",
+        "arbitrary remote shell execution"
+      ],
+      "deliverables": [
+        "component boundary diagram",
+        "device pairing/auth contract",
+        "host capability and lifecycle contract",
+        "job dispatch/status/cancel/audit contract",
+        "ACP-to-host-agent sequence diagrams"
+      ],
+      "acceptance": [
+        "ACP is explicitly separate from host-control transport",
+        "Host identity, scoped credentials, revocation and versioning are defined",
+        "Jobs have durable IDs, idempotency and target binding",
+        "Approval/policy and audit trail are explicit",
+        "Local standalone mode is preserved"
+      ],
+      "validation": [
+        "Architecture review",
+        "Threat-model review for pairing and remote execution"
+      ],
+      "blocking_note": "Architecture-first; no Go service or remote execution implementation in this repository until contract review."
+    },
+    {
+      "id": "UWS-05",
+      "agent_slot": "qa-compatibility",
+      "title": "Non-Kiro compatibility matrix and fork-safe automation",
+      "priority": "P1",
+      "status": "queued",
+      "suggested_branch": "agent/uws-05-qa-automation",
+      "depends_on": [],
+      "owned_paths": [
+        "test/",
+        "website/electron/test/",
+        "website/integration/",
+        "website/playwright/",
+        ".github/workflows/",
+        "docs/ci/"
+      ],
+      "excluded_paths": [
+        "runtime selection implementation",
+        "data-home implementation",
+        "desktop identity implementation"
+      ],
+      "deliverables": [
+        "12-backend test coverage matrix",
+        "clean-host smoke tests",
+        "fork workflow classification",
+        "Node 26 compatibility report",
+        "non-duplicative CI changes only if gaps are evidenced"
+      ],
+      "acceptance": [
+        "Supported/installed/permitted/tested/unmeasured states are separate",
+        "Non-Kiro clean-host tests pass",
+        "No fork workflow publishes to upstream Kiro infrastructure",
+        "Existing CodeQL/dependency/build workflows are reused",
+        "Node decision is evidence-based"
+      ],
+      "validation": [
+        "Existing CI and security workflows",
+        "Desktop build/test matrix",
+        "Node/Electron/native module compatibility matrix"
+      ],
+      "blocking_note": "Do not make capability claims from documentation alone; mark unmeasured when not exercised."
+    }
+  ]
+}
