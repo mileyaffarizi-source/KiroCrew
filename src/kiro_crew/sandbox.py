@@ -72,7 +72,7 @@ from kiro_crew import (  # noqa: F401
 )
 from kiro_crew.apps import agent_readonly_dirs, credential_masks  # noqa: F401
 from kiro_crew.atomic_write import fsync_dir, refuse_linked_parent  # noqa: F401
-from kiro_crew.config.paths import config_dir, kiro_agents_dir  # noqa: F401
+from kiro_crew.config.paths import config_dir, kiro_agents_dir, mate_agents_dir  # noqa: F401
 from kiro_crew.config.write_provenance import (  # noqa: F401
     launcher_record as _published_file_record,
 )
@@ -559,6 +559,7 @@ if TYPE_CHECKING:  # the forwarded names, visible to type checkers and IDEs
         _delete_file_command,
         _is_link_or_junction,
         _materialize_kiro_mcp_registry,
+        _materialize_mate_ledger,
         _materialize_sealable_ceilings,
         _materialize_sealable_parent_dirs,
         _mint_gateway_id_before_seal,
@@ -661,10 +662,14 @@ if TYPE_CHECKING:  # the forwarded names, visible to type checkers and IDEs
         scope_unit_name,
     )
     from kiro_crew.sandbox_spawn import (  # noqa: F401
+        _AWS_KEY_ENV_NAMES,
         _CGROUP_SCOPE_BUS_ENV_KEYS,
         _NAMESPACE_LAUNCHERS,
         _NAMESPACE_LAUNCHERS_LOCK,
         _SPAWN_SCRUB_ENV_PREFIXES,
+        _aws_key_drop_lock,
+        _aws_key_drop_logged,
+        _log_dropped_aws_keys,
         _namespace_launcher_child_is_confined,
         agent_env_scrub_prefixes,
         cgroup_scope_bus_env,
@@ -755,6 +760,7 @@ if TYPE_CHECKING:  # the forwarded names, visible to type checkers and IDEs
         _relocated_policy_cache_dirs,
         _resolved_install_root_targets,
         _resolved_kiro_agents_targets,
+        _resolved_mate_ledger_targets,
         _resolves_to,
         _sandbox_policy,
         app_backend_secret_mask_targets,
