@@ -42,6 +42,7 @@ class TestConfigDir:
 
     def test_kirocrew_home_override(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         home = tmp_path / "custom-home"
+        monkeypatch.delenv("MOONWITNESS_HOME", raising=False)
         monkeypatch.setenv("KIROCREW_HOME", str(home))
         result = paths.config_dir()
         assert result == home.resolve()
@@ -56,6 +57,17 @@ class TestConfigDir:
         monkeypatch.setenv("KIROCREW_HOME", str(legacy))
         assert paths.config_dir() == preferred.resolve()
         assert preferred.is_dir()
+        assert not legacy.exists()
+
+    def test_invalid_moonwitness_home_does_not_fall_back_to_legacy_alias(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        preferred = Path("/") if sys.platform != "win32" else Path(Path.cwd().anchor)
+        legacy = tmp_path / "legacy-home"
+        monkeypatch.setenv("MOONWITNESS_HOME", str(preferred))
+        monkeypatch.setenv("KIROCREW_HOME", str(legacy))
+        monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+        assert paths.config_dir() == (tmp_path / ".kiro" / "crew")
         assert not legacy.exists()
 
     def test_kirocrew_home_remains_a_legacy_compatibility_alias(
