@@ -93,7 +93,7 @@ which restates what a member's DM session carries in its context.
 | `website/src/components/CrewWakeSection.tsx` | "What wakes this agent" — schedules, deliberately distinct from `triggers` |
 | `website/src/components/CrewWebhookSection.tsx` | "Webhooks that wake this agent" — the tokens whose call runs as this crew. A token pins a template, never a crew, so it is listed for every crew that runs that template or is named like it (`webhookBoundToCrew` in `components/crew/wakesCrew.ts`; the name covers an older row that stores the template's file name), a crew with its own memory included: a hook it registers keeps its memory, so the pane may over-list but never hides a token with real access |
 | `website/src/components/chat/crewmateBubbles.ts` | A Bot's chat: what the transcript draws (`filterCrewmateChat`) and the run / corner rule for its bubbles (`crewmateRunPosition`, `crewmateBubbleClass`) |
-| `src/kiro_crew/dashboard/warm_task_brief.py` | Owner-return trigger, 30-minute away time from the in-memory last-on-screen time with a durable chat-history fallback, durable task-fingerprint claims, one ordinary Bot message (a fixed quiet line, or the gateway-written four-part welcome of `warm_task_brief_welcome.py` with a bounded live PR read; no model call), and stale-result suppression |
+| `src/kiro_crew/dashboard/warm_task_brief.py` | Owner-return trigger, the `dashboard.warm_task_brief_away_minutes` away time (default 30) from the in-memory last-on-screen time with a durable chat-history fallback, durable task-fingerprint claims, one ordinary Bot message (a fixed quiet line, or the gateway-written four-part welcome of `warm_task_brief_welcome.py` with a bounded live PR read; no model call), and stale-result suppression |
 | `website/src/pages/chat/CrewmateMessage.tsx` | One Bot message in its chat: the bubble alone, placed by its run position (no author line, no avatar gutter) |
 
 Crew creation reports `409 agent_exists` for both an existing name and a
@@ -541,6 +541,13 @@ a guard whose answer depended on which tabs are open in which window could not
 be reasoned about from the roster — the decision and its consequence are
 stated in the module docstring of `handlers/agent_templates.py`.
 
+The response also carries `agents_folder`: the agents directory, written from
+home with `~` when it sits under home (`side_readonly_spec._home_relative`).
+`KIRO_HOME` and a pod gateway move that directory away from `~/.kiro/agents`,
+so the tab's copy names this value wherever it points at a file there: the
+template header, the delete confirm, the New dialog and **Files not shown**.
+After a failed roster read the New dialog leaves its intro out instead.
+
 Beside `templates` the response carries `unlisted`: every spec file in the
 agents directory that backs no row although its stem stays taken. A create
 checks the stem of EVERY spec file, readable or not, while discovery lists
@@ -623,7 +630,9 @@ answers to the name landing meanwhile is `409 ambiguous_template_name`. A
 create refused because such a file holds the name, by its stem or, when no
 row is labelled with the name, by the name a file that reads but yields no
 row declares, answers `409 name_taken` with that entry as `unlisted` and an
-`error` naming `~/.kiro/agents/<file>` and why the list does not show it. A listed file also holds its stem when the row carries the
+`error` naming the file in the agents directory it scanned (written from home
+with `~` when the directory sits under home, else in full, as `KIRO_HOME` and a
+pod gateway can place it) and why the list does not show it. A listed file also holds its stem when the row carries the
 other name the file declares (a copy saved as `src-custom.json` that still
 declares `src` is the row `src`, and `src-custom` is taken): a create of that
 stem answers `409 name_taken` with `listed: {filename, name}` and an `error`
@@ -1525,7 +1534,10 @@ nothing matches. The card renders in the proposing chat as a row of the conversa
 only the owner's click applies it through the existing settings route, verified by the
 card hook. A secret's value is typed into the card and never passes through the agent.
 Card outcomes reach the agent's next turn as a `[CHANGE CARD RESULTS]` block that never
-starts a turn; a card raised in a Bot's own thread also starts one `[User action]`
+starts a turn. A turn that starts while a card of its slot is still open (an automation
+turn right after the card reply) gets the block with a line saying so and naming
+`get_change_status`, because a press during that turn reaches neither the block nor the
+model it runs on; a card raised in a Bot's own thread also starts one `[User action]`
 turn there when the user applies, declines or undoes it ("The user's answer reaches the
 Bot"). Every owner change through those routes, card or manual, is a
 names-only "Dashboard: ..." line in Global memory history.
@@ -4285,7 +4297,9 @@ speech on either side: the compaction and session-reload notices, a workflow
 completion envelope whose header parses (under the assistant role only — the
 same text pasted by the user is the user speaking), and a sub-agent completion envelope
 whose header (or the gateway's `meta` facts) parses — the Slack gateway writes
-that last one as `assistant` on its delivery-timeout and orphan paths. The roster's quote itself is spelled once:
+that last one as `assistant` on its delivery-timeout and orphan paths. Those three are the app SDK's
+`isStatusRow` (`app-sdk/protocol/statusRow.ts`), which `isCrewmateSpeech` calls and the fixture's
+`status` column pins. The roster's quote itself is spelled once:
 `speech_preview` (`preview_text.py`: strip markdown, redact, cap with `…`) builds
 it on the cold read and on the live `member/message` event alike, so the fold
 and the read agree and the read's correction (below) fires only for a stale
@@ -5785,9 +5799,9 @@ unknown capability, refuses every such helper, since Kiro CLI reads inside the
 session folder unasked. A helper that pre-approves nothing held starts as before,
 and its held calls ask at the gate.
 The Bot's worker, its other sessions and other Bots' helpers still start. While
-`migrated.json` cannot be parsed, only the Bots its text still names are held
-(`mate_held_rules._ledger_names`, by member id or, for an entry with none, by name); a file whose bytes cannot be read holds every
-Bot. Once a Bot's rules are read, an error matching a call against them holds
+`migrated.json` is complete but cannot be parsed, only the Bots its text still names are held
+(`mate_held_rules._ledger_names`, by member id or, for an entry with none, by name); a file whose bytes cannot be read, or one cut off before the closing brace every save ends with (an empty one included; a save cut short leaves it, since `_write_ledger` rewrites the record in place), holds every
+Bot. A file that does not parse is read again under the ledger lock first, so a read racing a save sees the saved record. Once a Bot's rules are read, an error matching a call against them holds
 that call (`held_for`). A Bot whose worker runs on Kiro CLI
 still reads files inside its own folder without a permission request, as any
 Kiro CLI agent does, so its notice says that when it holds a read limit
@@ -5881,7 +5895,7 @@ move undoes one it just recorded because its repoint failed
 every call, below, finds it no longer needed. Every read-modify-write of
 `migrated.json` runs under `mate_ledger_lock.ledger_lock` (a thread lock plus a
 `migrated.json.lock` file lock, since two gateways with their own data homes can
-share one Kiro home), so one writer cannot erase a hold another records. A Bot whose repoint fails stays on its old agent, which still
+share one Kiro home), so one writer cannot erase a hold another records. A sandboxed agent process gets the ledger read-only, so only the unsandboxed gateway writes it ([security](security.md), "The Bot-move ledger is sealed read-only for every sandboxed child"). A Bot whose repoint fails stays on its old agent, which still
 enforces its own limits, so the hold the move recorded for it is cleared again,
 only when the entry still carries the `member_id` it was recorded under
 (`mate_held_rules.drop_held`); the next start that moves it holds them again. A repaired Bot is
@@ -6200,7 +6214,18 @@ switched-off tools), and the bell names the first five (`+N more`) as inline cod
 backticks and control characters dropped, so the person knows what to turn back on or
 remove; the Inherited option's hint points to the bell. The Agent Harness panel (`GET /api/acp-backends`
 `crewmate_harness`) and the Crew bot's Inherited option (`inherited_source`, which
-reads `worker_spec` for that case) say which of those decided it. A model pin's
+reads `worker_spec` for that case) say which of those decided it. The panel's line
+names the Crew bots with no pin that their own file moves onto KAS (`kept_on_kas`,
+`crewmate_harness.bots_kept_on_kas`; a pinned Bot is never named), and while some Bot,
+pinned or not, runs on KAS (`crewmate_harness.kas_bot_route_pins`) and cannot start for
+want of a Kiro sign-in, it says so and links Settings → Kiro account. The gateway decides
+that (`bots_need_sign_in`, false when unknown), never the browser: the stored Kiro Crew
+sign-in a KAS start takes lapsed (`kas_route.crew_sign_in_lapsed`; a refused renewal
+whose token still works is not yet that), or a KAS start of one of those Bots has no Kiro
+Crew sign-in to use (`kas_route.bundle_route_lacks_sign_in`, the answer behind
+`chat_needs_sign_in`, asked once per pin, since rule 2 routes each start by its Bot's
+pin). Both are false in KAS machine mode and on a workload-identity host, whose starts
+never take the stored sign-in. A model pin's
 kiro-cli spelling check is judged on the harness the pin runs on
 (`kiro_spelling_applies(backend)`), pinned or inherited. A pin to a harness Bots cannot run on (outside the saved-spec,
 dispatch and worker-kit sets: goose, opencode, ...) runs the Bot on KAS
@@ -6213,7 +6238,16 @@ A person whose unpinned Bots left KAS only because they follow the Settings harn
 first Bot cold start (`crewmate_harness_notice.deliver_moved`, awaited from
 `refresh_session_verdict`): it names the harness and how to set a Bot back to KAS.
 It is claimed with an `O_EXCL` marker (`announced-bots-follow-settings-harness`)
-under the data home before it goes out, as `kiro_on_kas_notice` does.
+under the data home before it goes out, as `kiro_on_kas_notice` does. The cold
+start also rings the per-Bot KAS note above when the fresh read says the Bot's own
+file now keeps it on KAS (an edit made outside Crew is not a config change, so no
+applier rang it), once per fact. Both cold-start notes go to the bell
+`crewmate_harness_notice.schedule` was handed at gateway start
+(`crewmate_harness_notice.bound_state`), never to the Slack handler's copy, which
+only the Slack init publishes, so a gateway without Slack rings them too. A Bot's
+scheduled turn runs on its worker under the job's `cron:<id>` key and is such a
+cold start: a Bot that only ever runs through its cron jobs gets the note at its
+first run.
 Because a Bot can land on KAS with neither harness field naming it (an inherited
 member harness, or a pin that runs on KAS), the kiro-cli floor
 (`platform.bootstrap.apply_kas_cli_floor`) also probes when

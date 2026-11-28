@@ -61,6 +61,7 @@ if TYPE_CHECKING:
         SubagentInfo,
         _context_groups_of,
         _redact,
+        _refused_spawn_pin,
         _resolved_model_of,
         _route_unpinned_start,
         _RunCreditAccounting,
@@ -491,6 +492,18 @@ async def _run_inner_impl(
             "may be locked by a live process or its files corrupt; "
             "re-spawn with a fresh task carrying a summary."
         )
+    # Fail CLOSED on a spawn whose own model pin the session withheld: the
+    # backend default would answer in its place, and the parent would read
+    # that answer as the named model's.
+    refused_pin = _refused_spawn_pin(info, client)
+    if refused_pin:
+        info.error_code = "model_unavailable"
+        raise RuntimeError(
+            f"model_unavailable: model {_redact(refused_pin)!r} is not served to this "
+            "account on this backend, so the run stopped before its prompt instead of "
+            "running on the backend default. Spawn again with a model from the "
+            "backend's list, or without model."
+        )
     # Intentionally check info.agent (not resolved `agent`) so only
     # explicitly requested agents skip _SYSTEM_PREFIX (defense-in-depth).
     named_agent = bool(info.agent and is_registered_agent_name(info.agent))
@@ -511,6 +524,12 @@ async def _run_inner_impl(
     # run never spends a turn discovering the absence for itself. Empty for a
     # healthy session, which leaves this prompt exactly as it was.
     message = self._spawn_mcp_notice(mcp_problems, info.crew_tools_withheld) + message
+    # One line on what works for AWS, on the child's first message only: its
+    # session gets no ``[AWS ACCESS]`` note from the turn's context.
+    if is_new and not _resumed:
+        from kiro_crew.context_assembly import aws_access
+
+        message = aws_access.subagent_line() + message
     # A spec field the claude session does not apply is named the same way.
     notice = await _session.spec_builtin_tools_notice(
         client, info, session_key, fresh=is_new and not _resumed

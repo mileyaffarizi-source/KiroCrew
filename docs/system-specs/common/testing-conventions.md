@@ -623,7 +623,11 @@ of the runner's temporary directory.
 one file.** `open(path, "a")` is race-free on POSIX because `O_APPEND` makes the
 seek-to-end and the write one kernel step; the Windows CRT emulates append with a
 separate seek and write, so two processes that reach the end offset together write
-over each other and one line is simply GONE. A harness that counts lines to observe
+over each other and one line is simply GONE. (A product writer that needs an atomic
+append on Windows opens the file with
+`platform_compat.win_open_no_reparse(..., append=True)`, whose `FILE_APPEND_DATA`-only
+access makes the filesystem position the write; a test harness does not get that
+option, so the rule here stands.) A harness that counts lines to observe
 "how many backends launched" or "how many handshakes completed" then reports a number
 short of the truth, and the test reads it as the behaviour being broken —
 `test_mcp_gateway_pool_integ` counted 11 of 12 windows on Windows while all 12 stubs
@@ -2078,7 +2082,15 @@ measures, never above.
   one test body cannot send it to the real default home: `patch.dict(os.environ)`
   restores by clearing the environment before it refills it, and a body can pin
   `KIROCREW_HOME` empty (#40975, #41249). The join stays, for the module state a late
-  worker would still change.
+  worker would still change. The same gap is why a test's OWN `KIROCREW_HOME` pin is
+  `monkeypatch.setenv`, never `patch.dict(os.environ, {"KIROCREW_HOME": ...})`: a
+  lister on another thread (the tool gate's listing of the installed apps, from the
+  `mc-pathres` pool or inline on a walker's thread) that reaches `config_dir()` while
+  that `patch.dict` unwinds finds no variable at all and resolves the operator's real
+  home, which the teardown floor then reports against the test (#43833, one CI run in
+  ~40k tests; forced every run with a thread listing in a loop). In a
+  `unittest.TestCase`, the same pin is `pytest.MonkeyPatch()` with its `undo` in
+  `addCleanup` (`test_agent_api_tool._pin_home`); it restores with one write.
   When you see a per-test directory appear with no test writing it, list the threads
   first: `threading.enumerate()` names the lazy resolver, the filesystem never will.
 
@@ -2601,8 +2613,11 @@ Two things the survey CANNOT tell you, both of which misled the first pass:
 - **Ratchets that re-parse the tree per test.** Fourteen files `rglob`+`ast.parse`d all
   ~1,300 modules under `src/` once per TEST (15–30 s each, ~10 CPU-minutes per run).
   Cache the derived facts once per module: `test/source_corpus.py` for scans its filters
-  fit, or an `lru_cache` keyed on the tree root (so a test that points the scan at a fake
-  tree under `tmp_path` gets its own entry). Bound the retention — the corpus helper
+  fit, or an `lru_cache` keyed on the tree root. A fake tree a test points such a scan at
+  goes under a `tmp_path_factory.mktemp` directory, never under `tmp_path`: pytest removes
+  a passing test's `tmp_path` and hands that path to a later test whose name shares its
+  first 30 characters, which then reads the earlier tree's entry
+  (`test/test_tmp_path_memo_guard.py` fails on such a memo). Bound the retention — the corpus helper
   streams file text and caches only the tree's path list, and exposes `_clear_caches()`
   for a module-scoped teardown; it used to memoise ~160 MB of source text for the life of
   the worker, paid by every later test on it (see the [tenth pass](testing-sweep-findings.md#what-a-tenth-five-run-pass-found-linux-16-workers-126905-tests-per-run)). And mark the module
