@@ -33,6 +33,14 @@ describe("resolveHome", () => {
     );
   });
 
+  it("does not fall back to KIROCREW_HOME when MOONWITNESS_HOME is invalid", () => {
+    const root = path.parse(path.resolve(path.sep)).root;
+    assert.equal(
+      resolveHome({ env: { MOONWITNESS_HOME: root, KIROCREW_HOME: OVERRIDE }, os: fakeOs, path }),
+      CANONICAL,
+    );
+  });
+
   it("keeps KIROCREW_HOME as a backwards-compatible alias", () => {
     assert.equal(
       resolveHome({ env: { KIROCREW_HOME: OVERRIDE }, os: fakeOs, path }),
