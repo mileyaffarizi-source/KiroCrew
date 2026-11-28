@@ -152,7 +152,7 @@
       "agent_slot": "arsy-control-plane",
       "title": "Arsy Go Control Plane / Host Agent contract",
       "priority": "P1",
-      "status": "queued",
+      "status": "in_progress",
       "suggested_branch": "agent/uws-04-arsy-contract",
       "depends_on": [],
       "owned_paths": [
@@ -180,7 +180,9 @@
         "Architecture review",
         "Threat-model review for pairing and remote execution"
       ],
-      "blocking_note": "Architecture-first; no Go service or remote execution implementation in this repository until contract review."
+      "blocking_note": "Architecture-first; no Go service or remote execution implementation in this repository until contract review.",
+      "started_at": "2026-11-28",
+      "progress_note": "Architecture/inventory contract drafted; implementation remains pending."
     },
     {
       "id": "UWS-05",
