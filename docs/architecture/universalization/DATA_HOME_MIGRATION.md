@@ -33,16 +33,28 @@ This avoids a risky “move everything and change every reader” migration at t
 
 ## Environment override
 
-Introduce a product-neutral override such as \`AGENT_WORKSPACE_HOME\`.
+The product-neutral override is **`MOONWITNESS_HOME`**.
 
 Resolution order:
-1. Validate and normalize \`AGENT_WORKSPACE_HOME\`.
-2. If absent, accept a valid legacy \`KIROCREW_HOME\` and emit a once-per-process deprecation notice.
-3. If neither is set, resolve the platform-native default from the product identity manifest.
+1. Validate and normalize `MOONWITNESS_HOME`.
+2. If absent, accept a valid legacy `KIROCREW_HOME` override.
+3. If neither is set, use the current default resolution until the copy-first default-home migration is implemented.
 
-Reject filesystem roots and protected system directories just as the current resolver does. Relative and \`~\` expansion must be identical in Python and Electron. A rejected override must not silently point one side at a different directory.
+When both environment variables are present, `MOONWITNESS_HOME` is authoritative. An invalid preferred value is rejected safely; it does not silently fall back to a second, conflicting override. Both Python and Electron use the same path normalization and unsafe-root/system-directory rejection rules.
 
-The actual variable name can be finalized with the product identity manifest before implementation; do not ship multiple new aliases.
+### Current implementation status — 2026-11-28
+
+Implemented in the data-home workstream:
+- Python resolver accepts `MOONWITNESS_HOME`.
+- Electron resolver accepts the same value.
+- `KIROCREW_HOME` remains a backwards-compatible alias.
+- `MOONWITNESS_HOME` takes precedence when both are set.
+- Tests cover precedence and the legacy alias.
+
+Not yet implemented:
+- The default path still resolves to `~/.kiro/crew` (and existing `~/.kirocrew` compatibility remains). This is intentional until migration is copy-first, resumable and rollback-safe.
+- No user data is copied, moved, renamed or deleted by this change.
+- A clean install does not yet switch to the MoonWitness platform-native default. Do not mark the data-home workstream complete until that separate migration and its OS matrix pass.
 
 ## Migration protocol
 
