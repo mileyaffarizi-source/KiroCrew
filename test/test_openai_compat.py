@@ -330,6 +330,26 @@ class TestApiCompletionsBlocking:
         assert body["error"]["type"] == "service_unavailable_error"
         assert isinstance(body["error"]["message"], str)
 
+    async def test_runtime_setup_required_uses_openai_error_schema(self):
+        from types import SimpleNamespace
+
+        slot = _make_slot()
+        state = _make_state(slot)
+        request = _make_request(
+            {"model": "moonwitness", "messages": [{"role": "user", "content": "start mission"}]},
+            state,
+        )
+        request.app["kiro_prerequisite_service"] = SimpleNamespace(initial_setup_complete=False)
+
+        response = await api_completions(request)
+        body = json.loads(response.text)
+
+        assert response.status == 428
+        assert body["error"]["code"] == "runtime_setup_required"
+        assert body["error"]["type"] == "service_unavailable_error"
+        assert "The Threshold" in body["error"]["message"]
+        assert body["surface"] == "the_threshold"
+
     async def test_basic_response(self):
         slot = _make_slot()
         state = _make_state(slot)
