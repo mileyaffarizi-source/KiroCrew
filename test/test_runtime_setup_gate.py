@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from aiohttp.test_utils import TestClient, TestServer
 import pytest
-
+from aiohttp.test_utils import TestClient, TestServer
 from chat_test_helpers import _make_app, _make_state
 
 
@@ -23,7 +22,10 @@ async def test_fresh_install_refuses_chat_send_until_runtime_is_selected(tmp_pat
     async with TestClient(TestServer(app)) as client:
         response = await client.post(
             "/api/chat?ws=1",
-            json={"slot": "mission-before-runtime-choice", "message": "Start a mission"},
+            json={
+                "slot": "mission-before-runtime-choice",
+                "message": "Start a mission",
+            },
         )
         body = await response.json()
 
@@ -68,9 +70,7 @@ async def test_internal_session_create_is_refused_before_body_or_session_work(mo
 
     from kiro_crew.dashboard.handlers import session_control
 
-    request = SimpleNamespace(
-        app={"kiro_prerequisite_service": _SetupService(False)}
-    )
+    request = SimpleNamespace(app={"kiro_prerequisite_service": _SetupService(False)})
     monkeypatch.setattr(session_control, "_require_internal", AsyncMock(return_value=None))
     body_read = AsyncMock(side_effect=AssertionError("body must not be read before runtime setup"))
     monkeypatch.setattr(session_control, "_body", body_read)

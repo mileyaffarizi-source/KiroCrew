@@ -3,13 +3,17 @@
 The durable setup marker is owned by KiroPrerequisiteService. This module only
 reads its public state; it does not choose or start an ACP backend.
 """
+
 from __future__ import annotations
 
 from aiohttp import web
 
 
 def runtime_setup_required_response(
-    request: web.Request, *, operation: str, openai_compatible: bool = False
+    request: web.Request,
+    *,
+    operation: str,
+    openai_compatible: bool = False,
 ) -> web.Response | None:
     """Refuse execution on a fresh data home until a usable runtime is selected.
 
@@ -25,23 +29,26 @@ def runtime_setup_required_response(
         "install a permitted agent runtime in The Threshold or "
         "Settings → Agent Harness."
     )
-    body = (
-        {
-            "error": {
-                "message": message,
-                "type": "service_unavailable_error",
+    if openai_compatible:
+        return web.json_response(
+            {
+                "error": {
+                    "message": message,
+                    "type": "service_unavailable_error",
+                    "code": "runtime_setup_required",
+                },
                 "code": "runtime_setup_required",
+                "surface": "the_threshold",
+                "operation": operation,
             },
-            "code": "runtime_setup_required",
-            "surface": "the_threshold",
-            "operation": operation,
-        }
-        if openai_compatible
-        else {
+            status=428,
+        )
+    return web.json_response(
+        {
             "error": message,
             "code": "runtime_setup_required",
             "surface": "the_threshold",
             "operation": operation,
-        }
+        },
+        status=428,
     )
-    return web.json_response(body, status=428)

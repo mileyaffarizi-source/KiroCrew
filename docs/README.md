@@ -14,6 +14,7 @@ New here? Start with [guides/install.md](guides/install.md), then
 |---|---|
 | [guides/](guides/README.md) | Install, run, and operate Kiro Crew. Task-oriented. |
 | [architecture/](architecture/README.md) | How the system fits together, one doc per cross-cutting concern. |
+| [brand/](brand/README.md) | MoonWitness product narrative and fork-specific brand language. |
 | [feature-map/](feature-map/README.md) | Every dashboard feature, mapped to the nav path, page, and handler that own it. A lookup index. |
 | [build/](build/README.md) | Packaging, signing, and releasing. |
 | [ci/](ci/README.md) | Everything that gates a pull request. |
