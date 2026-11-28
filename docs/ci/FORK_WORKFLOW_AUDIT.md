@@ -1,0 +1,98 @@
+# Fork Workflow and Automation Audit
+
+**Audit scope:** GitHub Actions workflow inventory and representative security, build and release workflows on the current repository baseline.
+
+## Executive conclusion
+
+The upstream repository already has a mature automation estate. It includes CI, Fast Gate, CodeQL, dependency-license review, dependency vulnerability scanning, desktop builds, packaging, release workflows, PR hygiene and specialized fork guards.
+
+Do not add a second CodeQL, Dependabot, dependency review or changelog generator merely to make the fork look “enterprise”. The immediate job is to separate:
+1. ordinary CI that should run on the maintained fork;
+2. trusted security automation that must be adapted to this repository's permissions and resources;
+3. release/publish automation that must be opt-in until the project owns its feeds and signing material;
+4. upstream-only organization automation that must never be treated as available in the fork.
+
+## Verified workflow observations
+
+| Workflow | Observed behavior | Fork disposition |
+|---|---|---|
+| \`.github/workflows/codeql.yml\` | Pull requests, main pushes, weekly schedule and workflow dispatch. Its runner selection includes an upstream repository check and falls back to \`ubuntu-latest\` outside upstream. | Retain and run on fork; verify CodeQL advanced setup is enabled for this repository and the runner requirements fit hosted runners. |
+| \`.github/workflows/dependency-review.yml\` | Pull-request license gate with read-only dependency graph access and PR summary permissions. Its large-runner route is explicitly upstream-only, with hosted fallback. | Retain; verify dependency graph is enabled and the allowlist is appropriate for the fork's Apache distribution. |
+| \`.github/workflows/dependency-vulnerability.yml\` | Reusable audit plus schedule/dispatch; upstream runner group is conditional and fork path uses hosted runner. | Retain; inspect reusable callers and ensure no fork path assumes upstream organization groups or private action caches. |
+| \`.github/workflows/build-desktop.yml\` | Reusable desktop build and hosted runner fallback for forks. | Retain as a build lane; run a real fork package build before declaring support. |
+| \`.github/workflows/publish-docker.yml\` | Publishes to GHCR using the workflow token; documentation says fork images go to the fork owner's namespace. | Keep reusable, but release/nightly callers must be gated by an explicit fork-release opt-in. |
+| \`.github/workflows/release.yml\` | Tag-triggered release pipeline (\`v*\`) coordinating CLI, Docker, Linux, Windows and signed desktop lanes. | Treat as production-sensitive; do not tag a release until feeds, signing credentials and artifact owners are migrated. |
+| \`.github/workflows/fork-workflow-guard.yml\` | Advisory trusted-context check for fork PRs changing \`.github/**\`; workflow comments explain the actual enforcement also depends on repository approval settings and other trusted gates. | Review whether guard behavior still matches this repo's fork status and rulesets; do not mistake advisory for a required check. |
+| \`.github/workflows/fork-internal-content-scan.yml\` | Privileged \`workflow_run\` lane uses OIDC and a trusted external ruleset bundle; never checks out or executes fork code. | Do not assume it can run in this independently owned repository. Disable or replace only after threat-model review; never remove the content scan without an equivalent. |
+
+## Existing non-overlapping controls to keep
+
+- CodeQL code scanning.
+- Dependency license review.
+- Dependency vulnerability audit.
+- Existing test/build/desktop packaging workflows.
+- Dependabot configuration.
+- PR policy/hygiene and review checks where they do not require upstream services.
+- Existing secret scanning / semgrep / workflow guard checks, after verifying ownership and credentials.
+
+## Fork-only hazards to inventory before a release
+
+1. **Update feeds and installer metadata:** the desktop package currently names upstream \`crew.kiro.dev\` update feeds. Fork installers must not fetch or publish there.
+2. **Release credentials:** AWS signing, notarization, CDN and organization runner secrets may be absent or point to upstream infrastructure. Absence is not a reason to weaken signing or ship unsigned production updates.
+3. **Scheduled workflows:** nightly and scheduled failure-watch jobs may assume repository variables, private runners, artifacts or issues that are unavailable because GitHub Issues is disabled here.
+4. **Trusted \`workflow_run\` jobs:** verify that privileged workflows never check out or execute untrusted PR content.
+5. **GitHub App permissions:** a workflow can require \`checks:write\`, OIDC or PR write permissions that are not granted to this repository's GitHub App or Actions settings.
+6. **External action pinning:** keep immutable action commit SHAs; don't relax supply-chain pinning as part of rebranding.
+7. **Issue automation:** workflows that open/label issues are currently incompatible with this repository's disabled Issues feature; either enable Issues or explicitly disable/fallback those workflows.
+8. **Artifacts and attestations:** verify artifact retention, provenance subjects, repository identity and GHCR package ownership before any published release.
+9. **CodeBuild/larger runners:** all upstream runner groups and AWS CodeBuild paths must remain strictly conditional on the exact upstream repository identity.
+10. **Telemetry and release metadata:** remove upstream-only destinations only after a project-owned alternative is specified.
+
+## Required release safety gate
+
+Production publishing must be impossible by default on the fork until all project-owned values are configured. Add one explicit repository variable (proposed name \`FORK_RELEASES_ENABLED\`, default absent/false) and gate every publishing caller on both:
+- exact repository identity/allowed owner; and
+- explicit release opt-in.
+
+The guard must cover nightly Docker/CLI publishing, tag releases, installers, package registries and updater feeds. It must not gate ordinary PR CI, CodeQL or dependency review.
+
+Do not put the guard only inside a reusable publisher if a caller can bypass it; guard the top-level event/caller as well as the publisher job. Reusable workflows should also fail closed when destination configuration is absent.
+
+## Issue automation
+
+GitHub Issues is disabled for \`mileyaffarizi-source/KiroCrew\` (the create-issue API returned HTTP 410). This prevents issue-creating and issue-labeling automations from completing. Until Issues is enabled:
+- track work in \`tasks.json\` and pull requests;
+- don't pretend an issue was created;
+- disable only issue-dependent jobs or make them exit with a clear “Issues disabled” notice;
+- keep non-issue CI gates operational.
+
+## Node 26 evaluation
+
+\`.nvmrc\` currently pins Node 24; website package metadata requires Node \`>=22.12.0\`; desktop packaging uses Electron Builder and native dependencies. Do not change Node to 26 without:
+- checking Electron's supported embedded Node/runtime matrix;
+- testing all website, Electron and CLI dependency installs;
+- building Windows, macOS and Linux desktop artifacts;
+- running native module, Playwright and unit test suites;
+- updating the lockfile and CI setup consistently.
+
+A version bump is a separate evidence-backed change, not a string replacement.
+
+## Required implementation sequence
+
+1. Generate a full workflow inventory (trigger, permissions, secrets, runner, reusable calls, external destinations, branch protections).
+2. Classify each workflow as fork-safe, needs configuration, upstream-only or release-disabled.
+3. Verify repository Actions settings, default-branch approval rules, environments, variables, secrets and rulesets.
+4. Add a minimal release opt-in and fail-closed destination checks only where missing.
+5. Confirm all ordinary CI/security checks remain active for pull requests.
+6. Run a dry-run/build-only release that cannot upload or move any channel alias.
+7. Enable publishing only after the owned updater feed, signing credentials and registry namespace are verified.
+
+## Acceptance criteria
+
+- No duplicate scanners or overlapping automation added.
+- All normal PR CI and security checks run on the fork with hosted runners.
+- No fork workflow can publish to an upstream Kiro/Amazon feed, bucket, registry or release endpoint.
+- Publishing is disabled by default until explicitly opted in and fully configured.
+- Privileged \`workflow_run\` jobs use trusted workflow definitions and never execute untrusted fork code.
+- Issue-dependent jobs have an honest behavior while Issues are disabled.
+- Node 26 is not adopted until the full build/test matrix is green.
