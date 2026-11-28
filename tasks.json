@@ -52,20 +52,24 @@
         "neutral first-run backend selection",
         "KAS/Kiro optional-only behavior",
         "selection migration",
-        "backend capability and security regression tests"
+        "backend capability and security regression tests",
+        "server-side runtime_setup_required execution fence",
+        "regression coverage for fresh and established data homes"
       ],
       "acceptance": [
         "No implicit KAS/Kiro runtime on an unset backend",
         "At least one non-Kiro runtime works on a clean host without Kiro credentials/binary",
         "All 12 backend capability/install/policy distinctions remain truthful",
-        "ACP tool gate and harness-parity tests pass"
+        "ACP tool gate and harness-parity tests pass",
+        "Fresh dashboard chat sends cannot fall through to KAS/Kiro before a usable runtime selection is recorded",
+        "Internal session-control create is refused while first-run setup is incomplete"
       ],
       "validation": [
         "Focused pytest backend-selection and onboarding tests",
         "Backend security/tool-gate parity tests",
         "Website typecheck and targeted tests"
       ],
-      "progress_note": "First-run provider selection and MoonWitness Threshold implemented; backend setup-required/session gate remains outstanding."
+      "progress_note": "MoonWitness Threshold uses independent ACP runtimes; /api/chat and internal session creation return 428 runtime_setup_required while the first-run marker is false. KAS default remains for non-dashboard consumers pending config-loader sentinel design."
     },
     {
       "id": "UWS-02",
