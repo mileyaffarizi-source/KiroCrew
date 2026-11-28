@@ -62,6 +62,42 @@ The following items were observed on open Stage 1/Stage 2 pull requests in this 
 | Security review payload size | Current Stage 2 PR #17 contains 1,444 changed files and a 5,768,798-byte rendered patch; `security-scope-review.yml` rejects any prefetched diff over 1,000,000 bytes and fails closed. | Do not merge this monolithic PR or raise/remove the cap. Split the upstream history into sequential, ancestry-preserving tranches below the cap, keeping related source/tests and re-running each tranche before merge. |
 
 These measurements do not justify weakening or skipping security gates. Merge readiness still requires the privileged review inputs/runners, successful current-head CI and the independent human review required for security-sensitive changes.
+## Upstream reconciliation tranche plan — measured 2026-11-29
+
+To respect the 1,000,000-byte Security Scope Review ceiling, the 279 commits from upstream common base `980f8df7b8baa33a37ae17f032c0a485f8faaecb` through upstream main `58f6cfba34a0f3c6b63954200af1021abde9100c` were measured as sequential, 18-commit ranges (last range has 9 commits). The table records the GitHub Compare API patch-text size for each range before fork-owned overlays:
+
+| Tranche | Upstream commits (exclusive → inclusive) | Endpoint SHA | Files in compare | Patch text bytes |
+|---:|---:|---|---:|---:|
+| 01 | 0 → 18 | `90fc195bedd7573655cef349163a30641a9af772` | 91 | 307,104* |
+| 02 | 18 → 36 | `aa03ccbf01a8cb38df129fe31e269fe76a10a110` | 108 | 534,751 |
+| 03 | 36 → 54 | `c451f9b8e169c2c7718d167e66f7fb763c188a02` | 130 | 372,375 |
+| 04 | 54 → 72 | `671bba725371f7084ff586abd6d07cf13160115b` | 128 | 442,376 |
+| 05 | 72 → 90 | `a4f31de3dfc14aa0b9f7db2e9e4e09b4e3d70957` | 138 | 391,632 |
+| 06 | 90 → 108 | `9dfafc0f09a65254bd4cc2137df257f7661a67e8` | 140 | 392,435* |
+| 07 | 108 → 126 | `2d7c400b635b9df80a5a8989eb47be7cb41d638a` | 88 | 246,069 |
+| 08 | 126 → 144 | `db2b453e5331f31267d1a72b74bb0cadfe7a5d0a` | 87 | 344,271 |
+| 09 | 144 → 162 | `bad1330cc43b9ce4443c24362cf8ae01c47fae08` | 69 | 224,682 |
+| 10 | 162 → 180 | `f251ec0946a09b6f22d6aa996fff8c382803f364` | 108 | 433,877 |
+| 11 | 180 → 198 | `d08d71a5e79e7cfac606818764f81f0c7a195226` | 157 | 543,999 |
+| 12 | 198 → 216 | `75fd2b46f5551c395ce7e0722a954d7deefe81e7` | 156 | 644,012 |
+| 13 | 216 → 234 | `703b3269efea5b9a040e72565322a8c8e91c0c55` | 145 | 431,082 |
+| 14 | 234 → 252 | `6f37839bfb2df98dabcd7e223fc311168a41d31c` | 84 | 333,205 |
+| 15 | 252 → 270 | `cd12d3e25b6168c8fc7b1ee6b1965568ab62eb59` | 114 | 382,784 |
+| 16 | 270 → 279 | `58f6cfba34a0f3c6b63954200af1021abde9100c` | 104 | 342,759 |
+
+\* Three files in tranche 01 and four in tranche 06 had no textual patch in the Compare API response (for example binary/large generated assets); GitHub's actual PR diff and the Security Scope Review are the authoritative final size checks.
+
+All measured text-patch ranges are below 1 MB, with the largest at 644,012 bytes, leaving margin for the already-present fork overlay. These are measured ranges, **not yet created or merged PRs**.
+
+### Integration protocol for each tranche
+
+1. Wait for Stage 1 PR #18 to merge with its security-sensitive CI and independent human review complete. Do not treat the current Stage 2 integration-reference PR as mergeable.
+2. Starting from the then-current fork `main`, create a two-parent merge commit whose first parent is that `main` commit and whose second parent is the relevant upstream endpoint SHA in the table. Set the tree to the upstream endpoint tree, then re-apply only the reviewed MoonWitness/fork-owned overlays (including the approved Stage 1 runtime/security files where they differ).
+3. Open one tranche PR to `main`, verify its actual generated patch remains below 1,000,000 bytes, and require its own CI/security-scope/denial-differential/review gates to pass. Merge with a merge commit so upstream ancestry is retained.
+4. Repeat from the newly merged `main` for the next endpoint. Do not squash/rebase away the upstream merge ancestry, and do not carry the same MoonWitness overlay as a new diff in every later tranche.
+5. After tranche 16, close the old monolithic Stage 2 integration-reference PR as superseded, after verifying `main` contains the complete upstream endpoint and fork overlays.
+
+This sequence keeps each security-review unit small while preserving the exact upstream commit ancestry and allowing source/test changes to travel together inside the same upstream range.
 ## Required release safety gate
 
 Production publishing must be impossible by default on the fork until all project-owned values are configured. Add one explicit repository variable (proposed name \`FORK_RELEASES_ENABLED\`, default absent/false) and gate every publishing caller on both:
