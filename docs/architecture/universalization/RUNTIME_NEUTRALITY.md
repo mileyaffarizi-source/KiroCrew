@@ -23,7 +23,23 @@ The first-run harness chooser now:
 - no longer preselects Kiro CLI when the harness list opens;
 - has a regression test that asserts no runtime radio is selected by default.
 
-This is a UX step. It does not yet remove the backend's KAS fallback when a person uses “Set up later”.
+This is a UX step. The backend still retains its legacy KAS fallback for config loading, but the normal dashboard execution paths are now guarded by the durable first-run marker.
+
+## Implemented server-side execution gate
+
+The first-run marker is already owned by `KiroPrerequisiteService.initial_setup_complete`. Reuse it rather than creating a parallel state store.
+
+Current implementation in the runtime-neutrality workstream:
+- `dashboard/runtime_setup_gate.py` reads the service's public marker.
+- `POST /api/chat` is refused with HTTP 428 and code `runtime_setup_required` while the marker is explicitly false.
+- `POST /api/session-control/create` receives the same refusal before creating an internal session.
+- The refusal happens before a chat slot or first message is created.
+- When the marker is true, the existing execution path is unchanged.
+- If the service or marker is unavailable/unknown, the helper does not infer that setup is incomplete; it leaves the existing route behavior unchanged. Production startup must continue registering the prerequisite service.
+
+The response points the user to The Threshold or Settings → Agent Harness. This prevents “Set up later” from silently running a new install through the legacy KAS default on these dashboard execution paths.
+
+The KAS default constant and governance floor are intentionally not changed yet. The config loader still needs a non-runtime “unselected” representation for all non-dashboard consumers (CLI, scheduled jobs, apps and plugin dispatch) before the legacy fallback can be removed safely. The current gate is an execution fence, not a claim that every CLI/background dispatch path has been made provider-neutral.
 
 ## Required target semantics
 
